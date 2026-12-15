@@ -1,0 +1,42 @@
+name: desktop
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, bundles: 'nsis,msi', name: windows-x64 }
+          - { os: macos-latest, target: x86_64-apple-darwin, bundles: 'app,dmg', name: macos-intel }
+          - { os: macos-latest, target: aarch64-apple-darwin, bundles: 'app,dmg', name: macos-apple-silicon }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/prepare.mjs
+      - run: node tests/smoke.mjs
+      - run: rustup target add ${{ matrix.target }}
+      - run: npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Juntar arquivos
+        shell: bash
+        run: |
+          mkdir out; B=src-tauri/target/${{ matrix.target }}/release
+          cp $B/bundle/nsis/*.exe $B/bundle/msi/*.msi $B/bundle/dmg/*.dmg out/ 2>/dev/null || true
+          if [ -d $B/bundle/macos ]; then (cd $B/bundle/macos && ditto -c -k --keepParent *.app "$GITHUB_WORKSPACE/out/${{ matrix.name }}.app.zip"); else cp $B/antediluvian-tales.exe out/AntediluvianTales-portatil.exe; fi
+          ls -l out; test "$(ls out | wc -l)" -ge 2
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.name }}', path: out, if-no-files-found: error }
+      - if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes 2>/dev/null || true; gh release upload "$GITHUB_REF_NAME" out/* --clobber
