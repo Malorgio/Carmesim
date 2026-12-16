@@ -47,27 +47,27 @@ const plain = t => String(t).replace(/\{(?:[^{}|]*\|)?([^{}]*)\}/g, '$1').replac
 const rich = t => esc(plain(t)).replace(/\[([a-z]{3}|[A-Z]{3})\]/g, (m, d) => { const l = d.toLowerCase(); return DISC[l] ? Table.disc(l, d !== l) : m; });
 
 const Elig = {
-  hand: u => G?.ps[0]?.hand.find(h => h.u === u),
+  hand: u => G?.ps[Net.i]?.hand.find(h => h.u === u),
   needs(c) { const r = []; if (c.cr.length) r.push(c.cr.map(x => x[0].toUpperCase() + x.slice(1)).join(' or ')); if (c.dr.length) r.push(c.dr.map(d => DISC[d] || d).join(' or ')); return r.join(', '); },
   // Who, among your ready minions, could use this card right now or later this turn.
   who(c) {
-    if (!G || c.k) return []; parseCard(c); const p = G.ps[0], need = this.needs(c), ks = new Set(c.modes.map(r => r.k)); if ([...ks].every(k => 'MVW'.includes(k))) return [];
+    if (!G || c.k) return []; parseCard(c); const p = G.ps[Net.i], need = this.needs(c), ks = new Set(c.modes.map(r => r.k)); if ([...ks].every(k => 'MVW'.includes(k))) return [];
     return p.ready.map(m => {
       const fit = c.modes.filter(r => !'MVW'.includes(r.k) && G.can(m, c, r)), turn = G.cur === p && !ks.has('R'); let why = '';
       if (m.torpor) why = 'in torpor'; else if (!fit.length) why = need ? `no ${need}` : 'does not meet the requirement'; else if (!fit.some(r => G.pays(p, m, c, 0, r.e))) why = c.cost?.[0] === 'P' ? 'not enough pool' : m.ally ? 'not enough life' : 'not enough blood'; else if (m.locked && !fit.some(r => r.e.wake || r.e.unl || r.k === 'C' || r.k === 'AM')) why = 'locked'; else if (m.fresh && turn && !fit.some(r => 'RC'.includes(r.k))) why = 'arrived this turn';
       const sup = fit.some(r => r.req.some(q => q[1] > 1)); return { m, ok: !why, why, sup };
     });
   },
-  compat(m, h) { const c = h.c, p = G.ps[0]; parseCard(c); return m.ctrl === p && c.modes.some(r => !'MVW'.includes(r.k) && G.can(m, c, r) && G.pays(p, m, c, 0, r.e)); },
+  compat(m, h) { const c = h.c, p = G.ps[Net.i]; parseCard(c); return m.ctrl === p && c.modes.some(r => !'MVW'.includes(r.k) && G.can(m, c, r) && G.pays(p, m, c, 0, r.e)); },
   why(u) {
-    const p = G?.ps[0], h = this.hand(u); if (!h || hot(u)) return ''; const c = h.c; parseCard(c); const ks = new Set(c.modes.map(r => r.k)), need = this.needs(c), w = this.who(c);
+    const p = G?.ps[Net.i], h = this.hand(u); if (!h || hot(u)) return ''; const c = h.c; parseCard(c); const ks = new Set(c.modes.map(r => r.k)), need = this.needs(c), w = this.who(c);
     if (ks.has('V') && ks.size === 1) return 'Only in your discard phase'; if (ks.has('M')) { if (Q?.q !== 'master') return G.cur === p && G.phase !== 'destravar' && G.phase !== 'mestre' ? 'Only in your master phase' : G.cur === p ? 'Wait for your master phase' : 'Only in your master phase'; return G.cost(c)[1] >= p.pool ? 'Not enough pool' : 'No legal target or requirement'; }
     if (!w.some(x => x.ok)) { const a = w.filter(x => !x.m.torpor); if (!a.length) return 'You have no ready minion'; if (a.every(x => /^no |does not/.test(x.why))) return need ? `Requires a minion with ${need}` : 'No minion meets the requirement'; const b = a.find(x => !/^no |does not/.test(x.why)); return { locked: 'Your minions that can use it are locked', 'not enough pool': 'Not enough pool', 'not enough blood': 'Not enough blood', 'not enough life': 'Not enough life', 'arrived this turn': 'Minion arrived this turn' }[b.why] || 'No minion can use it'; }
     if (ks.has('C')) return 'Only in combat'; if (ks.has('R')) return G.cur === p ? 'Only while another Methuselah acts' : 'Waiting for a bot to act'; if (ks.has('AM')) return 'Only while your minion acts'; if (G.cur !== p) return 'Not your turn'; if (Q?.q === 'action') return p.ready.some(m => !m.ally && !m.torpor && !m.locked && m.blood === 0) ? 'A vampire with no blood must hunt first' : 'No legal target right now'; return 'Only in your minion phase';
   },
   // State of a card in hand: play, react, swap, off or idle.
   state(h) {
-    const c = h.c; parseCard(c); const o = Q ? Q.opts.filter(o => o.ref === h.u || o.hand === h.u) : [], p = G.ps[0];
+    const c = h.c; parseCard(c); const o = Q ? Q.opts.filter(o => o.ref === h.u || o.hand === h.u) : [], p = G.ps[Net.i];
     if (o.length) {
       const play = o.find(x => x.k !== 'disc'); if (!play) return { s: 'swap', b: Q.q === 'discardPhase' ? 'SWAP 1' : 'DISCARD', i: 'swap', t: Q.q === 'discardPhase' ? 'Discard it and draw a new card' : 'Choose this card to discard' };
       const k = play.r?.k || c.modes[0]?.k, t = Table.short(c); return k === 'R' ? { s: 'react', b: 'REACTION', i: 'reaction', t } : { s: 'play', b: KNAME[k] || 'PLAY', i: KICON[k] || 'card', t };
@@ -91,7 +91,7 @@ const mCard = (c, m, u) => () => {
   return sheet(`<div class="ci-l"><figure class="ci-img"><img src="${esc(c.img)}" alt="${esc(c.n)}"><figcaption>${rich(c.x)}</figcaption></figure>
   ${m && G && !m.gone && m.ctrl ? `<details class="ci-adj"><summary>Manual controls</summary><div class="list"><div><span class="sp">${m.ally ? 'Life' : 'Blood'}</span><span class="qty"><button data-a="adjb" data-v="${m.u},-1" aria-label="Less">−</button><b>${m.blood}</b><button data-a="adjb" data-v="${m.u},1" aria-label="More">+</button></span></div></div><div class="row"><button class="btn" data-a="adjl" data-v="${m.u}">${m.locked ? 'Unlock' : 'Lock'}</button><button class="btn" data-a="adjt" data-v="${m.u}">${m.torpor ? 'Out of torpor' : 'To torpor'}</button><button class="btn bad" data-a="adjx" data-v="${m.u}">Burn</button></div></details>` : ''}</div>
   <div class="ci-r"><header class="ci-top"><div><h2 id="ci-t">${esc(c.n)}${c.adv ? ' (Advanced)' : ''}</h2><p class="ci-b"><span class="bdg">${tyi(c)}${esc([c.ty.map(t => TYPEPT[t]).join(', '), c.k ? `${c.clan} ${c.grp}` : c.cr.join(', '), cost].filter(Boolean).join(' · '))}</span>${h ? `<span class="bdg ${ready ? 'yes' : 'no'}">${IC(ready ? 'star' : 'lock')}${ready ? (st.s === 'swap' ? 'Can be swapped' : 'Ready to use') : 'Unavailable now'}</span>` : ''}</p></div><button class="btn" data-a="close">Close</button></header>
-  ${h ? sec('Can I use it?', `${ready ? `<p>${esc(st.s === 'swap' ? st.t : 'Yes. Choose it in your hand to continue.')}</p>` : `<p class="why">${esc(st.t || Elig.why(u))}.</p>`}<ul class="ci-e">${pool ? `<li class="${G.cost(c)[1] < G.ps[0].pool ? 'ok' : 'ko'}">Cost ${G.cost(c)[1]} pool, you have ${G.ps[0].pool}</li>` : ''}${who.map(x => `<li class="${x.ok ? 'ok' : 'ko'}"><b>${esc(x.m.c.n.split(',')[0])}</b> ${x.ok ? (x.sup ? 'qualifies, superior' : 'qualifies') : esc(x.why)}</li>`).join('')}</ul>`) : ''}
+  ${h ? sec('Can I use it?', `${ready ? `<p>${esc(st.s === 'swap' ? st.t : 'Yes. Choose it in your hand to continue.')}</p>` : `<p class="why">${esc(st.t || Elig.why(u))}.</p>`}<ul class="ci-e">${pool ? `<li class="${G.cost(c)[1] < G.ps[Net.i].pool ? 'ok' : 'ko'}">Cost ${G.cost(c)[1]} pool, you have ${G.ps[Net.i].pool}</li>` : ''}${who.map(x => `<li class="${x.ok ? 'ok' : 'ko'}"><b>${esc(x.m.c.n.split(',')[0])}</b> ${x.ok ? (x.sup ? 'qualifies, superior' : 'qualifies') : esc(x.why)}</li>`).join('')}</ul>`) : ''}
   ${c.k ? '' : sec('When to use', when.map(w => `<p>${esc(w)}</p>`).join('') + lim.map(l => `<p>${rich(l)}</p>`).join(''))}
   ${body.trim() || fx.length ? sec(c.k ? 'Ability' : 'Effect', `${body.trim() ? `<p class="ci-x">${rich(body)}</p>` : ''}${fx.map(eff).join('')}<p class="ci-auto a${c.auto}"><span class="dot a${c.auto}"></span>${COLS[c.auto]}</p>${c.auto === 1 && rem[0] ? `<p class="small">Not applied: “${esc(rem[0].slice(0, 140))}”. Use the manual controls for it.</p>` : ''}`) : ''}
   ${m?.att?.length ? sec('Attached cards', `<div class="list">${m.att.map(x => `<button data-a="card" data-v="${x.c.id}"><span class="sp">${esc(x.c.n)}</span></button>`).join('')}</div>`) : ''}

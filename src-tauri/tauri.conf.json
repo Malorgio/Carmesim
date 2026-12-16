@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Carmesim",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "io.github.malorgio.antediluviantales",
   "build": { "frontendDist": "../dist" },
   "app": {
     "windows": [{ "title": "Carmesim", "width": 1440, "height": 900, "minWidth": 900, "minHeight": 620, "center": true, "backgroundColor": "#0a0708" }],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; img-src 'self' data: blob: https://static.krcg.org; connect-src 'self' ipc: http://ipc.localhost https://static.krcg.org",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; img-src 'self' data: blob: https://static.krcg.org; connect-src 'self' ipc: http://ipc.localhost https://static.krcg.org https://*.supabase.co",
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },

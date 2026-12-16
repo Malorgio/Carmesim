@@ -1,10 +1,10 @@
 # Renders scripts/score.js with Microsoft Edge (headless) and encodes it into assets/audio with Windows Media Foundation. Nothing to install.
-param([int]$port = 8137)
+param([int]$port = 8137, [string]$only = '.')
 $ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; $tmp = Join-Path $env:TEMP ('score-' + [guid]::NewGuid().ToString('n')); $null = New-Item -ItemType Directory $tmp
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; if (-not (Test-Path $edge)) { $edge = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe" }
 $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://localhost:$port/"); $l.Start()
-$page = '<!DOCTYPE html><script src="/score.js"></script><script>(async()=>{try{for(const k of NAMES){const r=await renderPiece(k);await fetch("/put?n="+k+"&i="+encodeURIComponent(r.sec+" s, peak "+r.peak+", rms "+r.rms+" dB"),{method:"POST",body:r.wav})}await fetch("/end")}catch(e){await fetch("/end?e="+encodeURIComponent(e.stack))}})()</script>'
-$b = Start-Process $edge -PassThru -ArgumentList '--headless=new', "--user-data-dir=`"$tmp\p`"", '--no-first-run', "http://localhost:$port/"; $on = $true; $wavs = @()
+$page = '<!DOCTYPE html><script src="/score.js"></script><script>(async()=>{try{for(const k of NAMES.filter(k=>/ONLY/.test(k))){const r=await renderPiece(k);await fetch("/put?n="+k+"&i="+encodeURIComponent(r.sec+" s, peak "+r.peak+", rms "+r.rms+" dB"),{method:"POST",body:r.wav})}await fetch("/end")}catch(e){await fetch("/end?e="+encodeURIComponent(e.stack))}})()</script>'
+$page = $page.Replace('ONLY', $only); $b = Start-Process $edge -PassThru -ArgumentList '--headless=new', "--user-data-dir=`"$tmp\p`"", '--no-first-run', "http://localhost:$port/"; $on = $true; $wavs = @()
 while ($on) {
   $c = $l.GetContext(); $u = $c.Request.Url; $o = $null
   if ($u.LocalPath -eq '/') { $o = [Text.Encoding]::UTF8.GetBytes($page); $c.Response.ContentType = 'text/html' } elseif ($u.LocalPath -eq '/score.js') { $o = [IO.File]::ReadAllBytes("$PSScriptRoot\score.js"); $c.Response.ContentType = 'text/javascript; charset=utf-8' }

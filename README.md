@@ -19,7 +19,7 @@ No binary has a paid signature. On Windows, SmartScreen asks for **More info →
 - `scripts/build-windows-lite.ps1`: light executable, only needs what ships with Windows; opens in the system Edge.
 - `scripts/build-windows.ps1`: Tauri installers (Node, Rust and C++ Build Tools).
 - `scripts/build-macos.sh [x86_64|aarch64|universal]`: app and DMG (Node, Rust and Xcode CLT).
-- `node tests/smoke.mjs`: 60 full games between bots. `node tests/rules.mjs`: cards, hand eligibility, save and resume, settings, audio fallback.
+- `node tests/smoke.mjs`: 60 full games between bots. `node tests/rules.mjs`: cards, hand eligibility, save and resume, settings, audio fallback. `tests/progeny.sql` and `tests/race.sh`: the server, on an empty PostgreSQL.
 - `python3 scripts/fetch-audio.py`: rebuilds `assets/audio` from the original CC0 files (macOS).
 
 ## Offline
@@ -32,7 +32,11 @@ A match is saved after each of your decisions and can be resumed from **Continue
 
 ## Accounts
 
-Sign-in is local: there is no server. A profile keeps its saves, record and crest on this device. The password is stored only as a salted, stretched SHA-256 hash, so a lost one cannot be recovered; if you type an email, only the part before the @ is kept. **Continue as Guest** needs nothing.
+The game has two modes, chosen by `js/config.js`.
+
+**With a server** (`url` filled in, see [server/README.md](server/README.md)), entry is by invitation. Three founders hold three Progeny Keys each; every later member up to generation 12 gets one, generation 13 gets none, and the community closes at 111 accounts. Members can open online tables, invite each other by code or by name, and let bots fill the empty seats. The profile holds the keys, the display name and the password; the Book of Lineages shows who brought whom. Decks, settings and match history stay on the device.
+
+**Without a server** (`url` empty, as shipped), sign-in is local. A profile keeps its saves, record and crest on this device. The password is stored only as a salted, stretched SHA-256 hash, so a lost one cannot be recovered; if you type an email, only the part before the @ is kept. **Continue as Guest** needs nothing.
 
 ## Influence
 

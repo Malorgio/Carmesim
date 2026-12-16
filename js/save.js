@@ -16,7 +16,7 @@ const Save = {
   clear() { try { localStorage.removeItem(this.key()); } catch { } },
   on() { return this.cur && G && !Cena.on && G.sv === this.cur; },
   pick(q, o) { if (!this.on() || this.rp) return; this.cur.picks.push([q.q, q.opts.indexOf(o)]); this.write(); },
-  op(n, ...v) { ADJ[n](G, ...v); if (this.on()) { this.cur.ops.push([this.cur.picks.length, n, ...v]); this.write(); } },
+  op(n, ...v) { if (Net.on) return Net.op(n, ...v); ADJ[n](G, ...v); if (this.on()) { this.cur.ops.push([this.cur.picks.length, n, ...v]); this.write(); } },
   // During a replay every question is answered from the list; the first one past the end goes back to the player.
   next(p, q) {
     const c = this.cur, r = this.rp; for (const [at, n, ...v] of c.ops) if (at === r.i) ADJ[n](r.g, ...v);

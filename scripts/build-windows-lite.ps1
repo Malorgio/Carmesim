@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; $out = Join-P
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $zip = Join-Path $out 'game.zip'; if (Test-Path $zip) { Remove-Item $zip }
 $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
-$files = @('index.html', 'style.css', 'table.css', 'gate.css', 'play.css', 'stage.css', 'noir.css', 'CREDITS_AUDIO.md' | ForEach-Object { Get-Item (Join-Path $root $_) }) + @('js', 'data', 'assets' | ForEach-Object { Get-ChildItem (Join-Path $root $_) -Recurse -File })
+$files = @('index.html', 'style.css', 'table.css', 'gate.css', 'play.css', 'stage.css', 'noir.css', 'lineage.css', 'CREDITS_AUDIO.md' | ForEach-Object { Get-Item (Join-Path $root $_) }) + @('js', 'data', 'assets' | ForEach-Object { Get-ChildItem (Join-Path $root $_) -Recurse -File })
 foreach ($f in $files) { $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $f.FullName, $f.FullName.Substring($root.Length + 1).Replace('\', '/'), 'Optimal') }
 $z.Dispose()
 $exe = Join-Path $out 'Carmesim.exe'

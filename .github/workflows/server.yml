@@ -1,0 +1,32 @@
+name: server
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  progeny:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
+    env: { PGPASSWORD: test, H: 'postgresql://postgres@localhost:5432' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Rules of the game
+        run: node tests/rules.mjs && node tests/smoke.mjs
+      - name: The six scenarios
+        run: |
+          psql "$H/postgres" -c 'create database one' -c 'create database two'
+          psql "$H/one" -Xq -v ON_ERROR_STOP=1 -f server/schema.sql
+          psql "$H/one" -X -v ON_ERROR_STOP=1 -f tests/progeny.sql
+      - name: Races for the same key
+        run: |
+          psql "$H/two" -Xq -v ON_ERROR_STOP=1 -f server/schema.sql
+          DATABASE_URL="$H/two" bash tests/race.sh
