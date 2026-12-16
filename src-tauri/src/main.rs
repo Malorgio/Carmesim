@@ -3,5 +3,5 @@
 fn main() {
     tauri::Builder::default()
         .run(tauri::generate_context!())
-        .expect("falha ao abrir Antediluvian Tales");
+        .expect("could not open Carmesim");
 }

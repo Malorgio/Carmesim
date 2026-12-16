@@ -1,9 +1,9 @@
 // Bots: cada opção recebe uma nota; o nível decide quanto ruído entra na escolha.
-const LEVELS = [{ n: 'Neófito', noise: 5 }, { n: 'Ancilla', noise: 1.6 }, { n: 'Ancião', noise: .25 }];
+const LEVELS = [{ n: 'Neonate', noise: 5 }, { n: 'Ancilla', noise: 1.6 }, { n: 'Elder', noise: .25 }];
 const Bot = {
   pick(g, p, q) {
     const z = LEVELS[p.lvl].noise; let best = null, bs = -1e9;
-    for (const o of q.opts) { const s = (o.pass ? this.pass(g, p, q) : this.score(g, p, q, o)) + Math.random() * z * .6 + Math.random() * .05; if (s > bs) { bs = s; best = o; } }
+    for (const o of q.opts) { const s = (o.pass ? this.pass(g, p, q) : this.score(g, p, q, o)) + rnd() * z * .6 + rnd() * .05; if (s > bs) { bs = s; best = o; } }
     return best;
   },
   pass(g, p, q) { return q.q === 'strike' ? -9 : 0; },
@@ -58,7 +58,7 @@ const Bot = {
       case 'strike': return this.strikeVal(g, p, q, o);
       case 'addl': return this.power(g, q.s, q.C.range === 'long') * 1.1 - this.cost(g, o) - .4; case 'eor': if (!q.s.opp.lost) return 0; return q.s.opp.lost * 1.1 - .5;
       case 'prevent': { const k = e.prev > 50 ? q.n : e.prev ?? q.n; const ko = q.agg || q.n > q.m.blood; return (q.agg ? (k >= q.n ? 9 : .5) : Math.min(k, q.n) * .9 + (ko && q.n - k <= q.m.blood ? 5 : 0)) - this.cost(g, o); } case 'x': return -Math.abs(q.n - 1 - o.n);
-      case 'press': { const s = q.s, w = this.power(g, s) - this.power(g, { ...s.opp, hid: 1 }) + (s.m.blood - s.opp.m.blood) * .4, going = /continuar\. /.test(q.t); return (going ? -w : w) - .9 - this.cost(g, o); }
+      case 'press': { const s = q.s, w = this.power(g, s) - this.power(g, { ...s.opp, hid: 1 }) + (s.m.blood - s.opp.m.blood) * .4, going = /about to continue/.test(q.t); return (going ? -w : w) - .9 - this.cost(g, o); }
       case 'influence': return this.infVal(g, p, o, prey);
     }
     return 0;
@@ -94,8 +94,10 @@ const Bot = {
     const f = this.fight(g, b, a.m); let v = t + f * .6 - (gap > 0 ? .8 : 0) - (g.cur !== g.prev(p) && a.k !== 'polit' ? .5 : 0); if (a.k === 'bleed' && a.tp === p && a.bleed() >= p.pool) v += 20; if (a.k === 'leave') v += 1.5;
     return v - 1 - (o.k === 'play' ? .9 + this.cost(g, o) * .5 : 0);
   },
+  // How much p wants the referendum to pass (negative: to fail)
+  refVal(g, p, V) { let v; if (V.t.fx) v = V.t.fx.bad ? (V.t.fx.bad === p ? -20 : V.t.fx.bad === g.next(p) ? 6 : 3) : V.t.fx.own === p ? 6 : -4; else v = this.polVal(g, p, V.t.d); return V.p === p && !V.hunt ? Math.max(v, 3) : v; },
   voteVal(g, p, q, o) {
-    const V = q.V; let v; if (V.t.fx) v = V.t.fx.bad ? (V.t.fx.bad === p ? -20 : V.t.fx.bad === g.next(p) ? 6 : 3) : V.t.fx.own === p ? 6 : -4; else v = this.polVal(g, p, V.t.d); if (V.p === p && !V.hunt) v = Math.max(v, 3);
+    const V = q.V, v = this.refVal(g, p, V);
     const good = v > 0 ? 1 : -1; if (o.s !== good) return -9; const diff = V.f - V.c, win = good > 0 ? diff > 0 : diff <= 0; if (o.k === 'for') return 3; const c = o.k === 'edge' ? 1.6 : o.k === 'burn' ? 1.2 : this.cost(g, o); if (win && Math.abs(diff) > 3) return -1; if (Math.abs(v) < 1.5) return -1; return (win ? .7 : Math.abs(v)) - c;
   },
   strikeVal(g, p, q, o) {
