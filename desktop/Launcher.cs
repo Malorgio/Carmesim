@@ -34,7 +34,7 @@ static class Launcher {
                 }
             var edge = Edge(); if (edge == null) { MessageBox.Show("Microsoft Edge was not found. Please use the full installer.", "Carmesim"); return 1; }
             var url = new Uri(Path.Combine(app, "index.html")).AbsoluteUri;
-            Process.Start(new ProcessStartInfo(edge, "--app=\"" + url + "\" --user-data-dir=\"" + Path.Combine(home, "perfil") + "\" --window-size=1440,900 --no-first-run --no-default-browser-check --disable-sync --disable-features=msImplicitSignin,msEdgeSidebarV2 " + string.Join(" ", args)) { UseShellExecute = false });
+            Process.Start(new ProcessStartInfo(edge, "--app=\"" + url + "\" --user-data-dir=\"" + Path.Combine(home, "perfil") + "\" --window-size=1440,900 --no-first-run --no-default-browser-check --disable-sync --autoplay-policy=no-user-gesture-required --disable-features=msImplicitSignin,msEdgeSidebarV2 " + string.Join(" ", args)) { UseShellExecute = false });
             return 0;
         } catch (Exception e) { MessageBox.Show(e.Message, "Carmesim"); return 1; }
     }
