@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="gate.css">
 <link rel="stylesheet" href="play.css">
 <link rel="stylesheet" href="stage.css">
+<link rel="stylesheet" href="noir.css">
 <link rel="preload" as="image" href="assets/sect/camarilla.png" crossorigin>
 <link rel="preload" as="image" href="assets/sect/sabbat.png" crossorigin>
 <link rel="preload" as="image" href="assets/sect/anarch.png" crossorigin>
@@ -19,8 +20,16 @@
 </head>
 <body>
 <div id="bg" aria-hidden="true"></div>
-<div id="app"><p class="boot" role="status">Opening the table…</p></div>
+<div id="app"><section class="boot2" role="status" aria-label="Loading Carmesim"><i class="bglow"></i><div class="blogo"></div><div class="bbar"><i id="bfill"></i></div><p id="bmsg">Opening the gates</p><p class="bq" id="bq"></p></section></div>
+<script src="data/plate.js"></script>
+<script>
+// Real progress: each step moves the line when its file or task has finished. Nothing waits on purpose.
+window.Boot = { p: 0, at(p, t) { this.p = p; const f = document.getElementById('bfill'), m = document.getElementById('bmsg'); if (f) f.style.transform = 'scaleX(' + p + ')'; if (m && t) m.textContent = t; }, done() { this.at(1, ''); }, fail(t) { const m = document.getElementById('bmsg'); if (m) { m.textContent = t + ' '; const b = document.createElement('button'); b.className = 'btn pri'; b.textContent = 'Try Again'; b.onclick = () => location.reload(); m.append(b); } } };
+document.getElementById('bq').textContent = ['Every debt outlives the one who owes it.', 'The old do not fear the dark. They furnished it.', 'A city is a table, and no one leaves it full.', 'Blood remembers what the stones were told to forget.', 'Smile at your prey. Never turn from your predator.', 'The candle burns down. The hand that lit it does not.'][Math.random() * 6 | 0];
+Boot.at(.08, 'Reading 4,212 cards');
+</script>
 <script src="data/cards.js"></script>
+<script>Boot.at(.46, 'Learning the rules');</script>
 <script src="js/data.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/engine.js"></script>
@@ -29,14 +38,17 @@
 <script src="js/vampires.js"></script>
 <script src="js/precons.js"></script>
 <script src="js/grammar.js"></script>
+<script>Boot.at(.62, 'Setting the table');</script>
 <script src="js/motion.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/key.js"></script>
 <script src="js/table.js"></script>
 <script src="js/info.js"></script>
 <script src="js/gate.js"></script>
 <script src="js/save.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/scenes.js"></script>
+<script src="js/collection.js"></script>
 </body>
 </html>

@@ -1,14 +1,35 @@
 # Audio credits
 
-Every file in `assets/audio` comes from OpenGameArt and is **CC0 1.0** (public domain dedication), <https://creativecommons.org/publicdomain/zero/1.0/>. Attribution is not required; it is given with thanks. The licence was checked on each page or in the licence file inside the pack.
+## Original score and effects
+
+Written for this game in `scripts/score.js` and synthesised from scratch by `scripts/render-score.ps1`. No samples and no borrowed melodies.
+
+| File | Used for |
+| --- | --- |
+| `opening.m4a` | Opening |
+| `score-theme.m4a` | Login and menu |
+| `score-archive.m4a` | Deck Builder, Card Library, Codex, Profile |
+| `score-bed.m4a`, `score-tension.m4a`, `score-drama.m4a` | Match: three layers in step |
+| `rise.wav` | A vampire enters play |
+| `burn.wav` | A card leaves play |
+| `whisper.wav` | A superior Discipline is used |
+| `chain.wav` | A card that cannot be played now |
+| `door.wav` | A match begins |
+| `act.wav`, `block.wav`, `fight.wav` | Action, block, combat |
+| `stone.wav`, `wax.wav`, `coin.wav` | Menus and decisions |
+| `crypt.wav` | Victory |
+
+## OpenGameArt
+
+Every other file in `assets/audio` comes from OpenGameArt and is **CC0 1.0** (public domain dedication), <https://creativecommons.org/publicdomain/zero/1.0/>. Attribution is not required; it is given with thanks. The licence was checked on each page or in the licence file inside the pack.
 
 Changes: effects were trimmed, normalised and converted to 44.1 kHz mono WAV; the four long tracks were mixed to mono, levelled and converted to AAC (two of them are offered under CC0 or OGA-BY 3.0; they are used here under CC0). `python3 scripts/fetch-audio.py` rebuilds everything from the original files (macOS), checking their SHA-256 in `scripts/audio-manifest.json`.
 
 | File | Used for | Original | Author | Source | Licence |
 | --- | --- | --- | --- | --- | --- |
-| `music-title.m4a` | Login and menu: solo guitar | Flare Main | Brandon Morris (submitted by HaelDB) | [OpenGameArt](https://opengameart.org/content/flare-main) | CC0 1.0 |
-| `music-game.m4a` | Match: guitar, low strings | Osare (Unrest Theme) | Augmentality (Brandon Morris), submitted by HaelDB | [OpenGameArt](https://opengameart.org/content/osare-unrest-theme) | CC0 1.0 |
-| `music-critical.m4a` | Tension layer over the match music (first 150 s) | Dark Ambient Drone (loop) | Tsorthan Grove | [OpenGameArt](https://opengameart.org/content/dark-ambient-drone) | CC0 1.0 |
+| `music-title.m4a` | Classic soundtrack, menu: solo guitar | Flare Main | Brandon Morris (submitted by HaelDB) | [OpenGameArt](https://opengameart.org/content/flare-main) | CC0 1.0 |
+| `music-game.m4a` | Classic soundtrack, match: guitar, low strings | Osare (Unrest Theme) | Augmentality (Brandon Morris), submitted by HaelDB | [OpenGameArt](https://opengameart.org/content/osare-unrest-theme) | CC0 1.0 |
+| `music-critical.m4a` | Classic soundtrack, tension layer (first 150 s) | Dark Ambient Drone (loop) | Tsorthan Grove | [OpenGameArt](https://opengameart.org/content/dark-ambient-drone) | CC0 1.0 |
 | `ambience.m4a` | Wind and stone | Dark Cavern Ambient (002) | Paul Wortmann | [OpenGameArt](https://opengameart.org/content/dark-cavern-ambient) | CC0 1.0 |
 | `defeat.wav` | Defeat | String and piano horror stings (abyss) | congusbongus | [OpenGameArt](https://opengameart.org/content/string-and-piano-horror-stings) | CC0 1.0 |
 | `heart.wav` | Critical moment begins | Heartbeat sounds (slow) | bart | [OpenGameArt](https://opengameart.org/content/heartbeat-sounds) | CC0 1.0 |
