@@ -31,10 +31,10 @@ const Key = {
   draw(gl, W, H, s) {
     const { p, u } = Stage.K; gl.useProgram(p); gl.uniform2f(u.R, W, H); gl.uniform2f(u.M, this.m[0], this.m[1]); for (const [n, v] of [['S', s], ['T', Stage.t % 4000], ['E', this.e], ['C', this.c], ['Z', this.z], ['B', this.b], ['G', this.g], ['F', this.f]]) gl.uniform1f(u[n], v); gl.uniform1i(u.P, 2); gl.drawArrays(gl.TRIANGLES, 0, 3);
   },
-  // ---- the opening. Once per session, never with reduced motion, and any key or click ends it.
-  wants() { let seen = 0; try { seen = sessionStorage.getItem('cr-seen'); sessionStorage.setItem('cr-seen', 1); } catch { } return S.intro !== false && !seen && !Motion.calm() && !document.hidden; },
+  // ---- the opening. Once on this device (or at every start, in Settings), never with reduced motion, and any key or click ends it.
+  wants() { let seen = 0; try { seen = sessionStorage.getItem('cr-seen') || (!S.again && localStorage.getItem('cr-open')); sessionStorage.setItem('cr-seen', 1); } catch { } return !seen && !Motion.calm() && !document.hidden; },
   open(done) {
-    const app = $('#app'), me = this.on = { t0: performance.now(), done }; this.mt = [0, 0]; app.innerHTML = `<section class="intro" role="dialog" aria-label="Opening"><i class="iv"></i><i class="ibar"></i><i class="ibar b"></i><p class="il">Before the first stone was laid, someone was already thirsty.</p><h1 class="ilogo" aria-label="Carmesim"><img src="${LOGO}" alt=""><i class="isweep"></i></h1><div class="ictl"><button class="lnk isnd" hidden data-key="sound">Turn sound on</button><button class="lnk" data-key="skip">Skip</button></div></section>`;
+    try { localStorage.setItem('cr-open', 1); } catch { } const app = $('#app'), me = this.on = { t0: performance.now(), done }; this.mt = [0, 0]; app.innerHTML = `<section class="intro" role="dialog" aria-label="Opening"><i class="iv"></i><i class="ibar"></i><i class="ibar b"></i><p class="il">Before the first stone was laid, someone was already thirsty.</p><h1 class="ilogo" aria-label="Carmesim"><img src="${LOGO}" alt=""><i class="isweep"></i></h1><div class="ictl"><button class="lnk isnd" hidden data-key="sound">Turn sound on</button><button class="lnk" data-key="skip">Skip</button></div></section>`;
     Stage.sync(); const q = s => $('.intro ' + s), A = (e, fr, o) => e.animate(fr, { fill: 'both', ...o }), gl = Stage.ok;
     if (gl) q('.iv').remove(); else A(q('.iv'), [{ opacity: 1 }, { opacity: 0 }], { duration: 2800, delay: 300 });
     A(q('.il'), [{ opacity: 0, letterSpacing: '.02em' }, { opacity: 1, offset: .3 }, { opacity: 1, offset: .75 }, { opacity: 0, letterSpacing: '.06em' }], { duration: 3000, delay: 700, easing: 'ease-out' });
@@ -52,4 +52,4 @@ const Key = {
 addEventListener('pointermove', e => { if (e.pointerType === 'touch' || G || Motion.calm()) return; Key.mt = [e.clientX / innerWidth - .5, e.clientY / innerHeight - .5]; Stage.wake(); }, { passive: true });
 document.addEventListener('click', e => { if (!Key.on) return; e.stopPropagation(); const k = e.target.closest('[data-key]')?.dataset.key; if (k === 'sound') { AudioManager.unlock(); e.target.closest('button').hidden = true; AudioManager.opening(); return; } Key.close(); }, true);
 document.addEventListener('keydown', e => { if (!Key.on || /^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); if (document.activeElement?.dataset?.key === 'sound' && /^(Enter| )$/.test(e.key)) document.activeElement.click(); else Key.close(); }, true);
-Object.assign(A, { intro: () => { S.intro = S.intro === false; saveCfg(); G ? renderTable() : render(); }, replay: () => { modal = null; Key.open(() => Gate.go('hub')); } });
+Object.assign(A, { intro: () => { S.again = !S.again; saveCfg(); G ? renderTable() : render(); }, replay: () => { modal = null; const s = Gate.step; Key.open(() => Gate.go(s || 'hub')); }, prologue2: () => { modal = null; G ? 0 : render(); Rite.open(); } });
