@@ -38,6 +38,18 @@ Sign-in is local: there is no server. A profile keeps its saves, record and cres
 
 One click on a vampire moves every transfer it can take, and shows the pool and blood you end with first. `+1` moves a single one. The rules still count each transfer.
 
+## Opening and menus
+
+The loading line moves when a file or task has really finished. The opening plays once each time the game starts; any key or click skips it, reduced motion leaves it out, and Settings > Graphics turns it off or plays it again.
+
+## Collection
+
+**Deck Builder**: card library, current deck and card inspection side by side. Filter by type, clan, Discipline, group and automation; click `+` and `−`, double-click, or drag a card in or out. Every change is saved. A preconstructed deck is never changed: the first edit makes a copy. The game has no card ownership, so numbers on a card are copies in the deck. **Codex** lists the turn, clans and Disciplines from the card database. **Profile** shows your record and the last 60 matches finished on this device.
+
+## Soundtrack
+
+The original score is written as code in `scripts/score.js` and rendered by `scripts/render-score.ps1` (Windows, system Edge, nothing to install). The match music has three layers in step with each other: calm, tension during an action or at 10 pool or less, and drama in combat. Settings > Sound > Soundtrack brings back the earlier CC0 tracks as **Classic**.
+
 ## Keyboard
 
 Tab and arrows move, Enter or Space choose, Esc closes or cancels, `I` inspects a card, `H` opens the history, `P` pauses the bots, Space shows the next play, `M` mutes.

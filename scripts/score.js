@@ -1,0 +1,99 @@
+// The Carmesim score, written as code: every note and every effect below is original and is synthesised from scratch.
+// Runs in a browser (OfflineAudioContext). scripts/render-score.ps1 renders each piece and encodes it into assets/audio.
+// Loops are rendered twice and cut from the second pass, so reverb tails wrap; each file carries 3 s of overlap for the player's crossfade.
+const SR = 44100, N = n => 440 * 2 ** ((n - 69) / 12); let seed = 7; const rnd01 = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const mid = s => { const [, a, b, o] = s.match(/^([A-G])([bs]?)(\d)$/); return { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[a] + (b === 's' ? 1 : b ? -1 : 0) + 12 * (+o + 1); };
+const D = new Proxy({}, { get: (_, k) => mid(k) }), n = s => s.split(' ').map(mid);
+
+class Band {
+  constructor(sec, ch = 2, lo = 0, hi = 1e9, only = '') { this.lo = lo; this.hi = hi; this.only = only; this.c = new OfflineAudioContext(ch, Math.ceil(sec * SR), SR); this.len = sec; const c = this.c; this.out = c.createGain(); this.out.connect(c.destination); this.hall = c.createConvolver(); this.hall.buffer = this.ir(5.2); const h = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 110; this.hall.connect(h); h.connect(this.out); this.nz = this.white(6); }
+  // A long piece is cut into slices by note start, so each context stays small; the slices are summed afterwards.
+  at(t, wind) { return (this.only === 'wind') === !!wind || !this.only ? (t >= this.lo && t < this.hi ? t - this.lo : null) : null; }
+  ir(sec) { const b = this.c.createBuffer(2, sec * SR, SR); for (let k = 0; k < 2; k++) { const y = b.getChannelData(k); let z = 0; for (let i = 0; i < y.length; i++) { const t = i / SR, a = Math.min(.96, .35 + t * .16); z = z * a + (rnd01() * 2 - 1) * (1 - a); y[i] = z * Math.exp(-t * 1.25) * Math.min(1, t * 45) * (1 + t * 1.2); } } return b; }
+  white(sec) { const b = this.c.createBuffer(1, sec * SR, SR), y = b.getChannelData(0); for (let i = 0; i < y.length; i++) y[i] = rnd01() * 2 - 1; return b; }
+  bus(dry, wet, pan = 0) { const g = this.c.createGain(), d = this.c.createGain(), w = this.c.createGain(), p = this.c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(d); p.connect(w); d.gain.value = dry; w.gain.value = wet; d.connect(this.out); w.connect(this.hall); return g; }
+  env(t, a, d, r, v) { const g = this.c.createGain(), q = g.gain; q.setValueAtTime(0, t); q.linearRampToValueAtTime(v, t + a); q.setValueAtTime(v, t + Math.max(a, d - r)); q.linearRampToValueAtTime(0, t + Math.max(a, d - r) + r); return g; }
+  osc(type, f, t, d, det = 0) { const o = this.c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.start(t); o.stop(t + d); return o; }
+  flt(type, f, q = .7) { const b = this.c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+  vib(p, t, d, rate, depth, late = .6) { const o = this.osc('sine', rate, t, d), g = this.c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(depth, t + Math.min(d, late)); o.connect(g); g.connect(p); }
+  // Bowed section: detuned saws, slow bow, dark body.
+  strings(bus, notes, t, d, v, o = {}) { if ((t = this.at(t)) === null) return; for (const m of [].concat(notes)) { const f = N(m), e = this.env(t, o.a ?? 1.4, d + (o.r ?? 1.6), o.r ?? 1.6, v), l = this.flt('lowpass', Math.min(o.cut ?? 1300, f * 9), .5), b = this.flt('peaking', 320, .9); b.gain.value = 3.5; l.frequency.setValueAtTime(l.frequency.value * .5, t); l.frequency.linearRampToValueAtTime(l.frequency.value, t + (o.a ?? 1.4) * 1.3); for (let i = 0; i < (o.n ?? 5); i++) { const w = this.osc('sawtooth', f, t + rnd01() * .03, d + (o.r ?? 1.6) + .2, (rnd01() - .5) * 17), g = this.c.createGain(); g.gain.value = .22; this.vib(w.detune, t, d + 1, 4.6 + rnd01() * 1.2, o.vib ?? 6); w.connect(g); g.connect(l); } l.connect(b); b.connect(e); e.connect(bus); } }
+  // Choir: glottal saws through vowel formants, with breath.
+  choir(bus, notes, t, d, v, o = {}) { if ((t = this.at(t)) === null) return; const V = { a: [[640, 1], [1080, .5], [2450, .16], [2900, .1]], o: [[400, 1], [760, .36], [2350, .07], [2800, .05]], u: [[330, 1], [640, .2], [2200, .035]] }[o.vow || 'o'], a = o.a ?? 1.8, r = o.r ?? 2.2; for (const m of [].concat(notes)) { const f = N(m), e = this.env(t, a, d + r, r, v), s = this.c.createGain(); s.gain.value = .5; for (let i = 0; i < (o.n ?? 6); i++) { const w = this.osc('sawtooth', f, t + rnd01() * .06, d + r + .2, (rnd01() - .5) * 24); this.vib(w.detune, t, d + r, 4.9 + rnd01() * 1.1, 15, 1.2); w.connect(s); } const nb = this.c.createBufferSource(); nb.buffer = this.nz; nb.loop = true; const ng = this.c.createGain(); ng.gain.value = .05; nb.connect(ng); ng.connect(s); nb.start(t, rnd01() * 3); nb.stop(t + d + r); for (const [q, g] of V) { const b = this.flt('bandpass', q * (m > 59 ? 1.12 : 1), q < 900 ? 6 : 10), k = this.c.createGain(); k.gain.value = g * 1.5; s.connect(b); b.connect(k); k.connect(e); } e.connect(bus); } }
+  organ(bus, notes, t, d, v, o = {}) { if ((t = this.at(t)) === null) return; for (const m of [].concat(notes)) { const f = N(m), e = this.env(t, o.a ?? .5, d + 1.2, 1.2, v); for (const [h, g] of [[.5, .55], [1, 1], [2, .5], [3, .2], [4, .22], [6, .07], [8, .06]]) { const w = this.osc('sine', f * h, t, d + 1.3, (rnd01() - .5) * 5), k = this.c.createGain(); k.gain.value = g * .3; w.connect(k); k.connect(e); } e.connect(bus); } }
+  // Felted low piano: stretched partials, each with its own decay.
+  piano(bus, m, t, v, o = {}) { if ((t = this.at(t)) === null) return; const f = N(m); for (let h = 1; h < 9; h++) { const q = f * h * Math.sqrt(1 + .0004 * h * h); if (q > 5000) break; const g = this.c.createGain(), d = (o.d ?? 5.5) / (1 + h * .55) * (60 / (m + 12)) ** .5; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .5 / h ** 1.55, t + .006 + .002 * h); g.gain.exponentialRampToValueAtTime(1e-5, t + d + .3); for (const x of [-1.2, 1.4]) { const w = this.osc('sine', q, t, d + .4, x); w.connect(g); } g.connect(bus); } this.hit0(bus, t, .03, v * .10, 420, 'lowpass'); }
+  bell(bus, f, t, v, d = 9) { if ((t = this.at(t)) === null) return; for (const [h, g, k] of [[.5, .55, 1], [1, .8, .8], [1.19, .55, .62], [1.5, .3, .5], [2, .5, .42], [2.51, .22, .3], [3.01, .16, .22], [4.1, .09, .14]]) { const e = this.c.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v * g * .4, t + .004); e.gain.exponentialRampToValueAtTime(1e-5, t + d * k); const w = this.osc('sine', f * h, t, d * k + .05, (rnd01() - .5) * 4); w.connect(e); e.connect(bus); } }
+  hit(bus, t, ...a) { if ((t = this.at(t)) !== null) this.hit0(bus, t, ...a); }
+  hit0(bus, t, d, v, f, type = 'bandpass', q = .8, f2) { const s = this.c.createBufferSource(), b = this.flt(type, f, q), g = this.c.createGain(); s.buffer = this.nz; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(1e-5, t + d); if (f2) { b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + d); } s.connect(b); b.connect(g); g.connect(bus); s.start(t, rnd01() * 4, d + .05); }
+  drum(bus, t, v, f = 52, d = 1.5) { if ((t = this.at(t)) === null) return; const o = this.osc('sine', f, t, d), g = this.c.createGain(); o.frequency.setValueAtTime(f * 2.3, t); o.frequency.exponentialRampToValueAtTime(f, t + .09); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(1e-5, t + d); o.connect(g); g.connect(bus); this.hit0(bus, t, .16, v * .5, 260, 'lowpass'); }
+  wind(bus, t, d, v, f = 420) { if ((t = this.at(t, 1)) === null) return; const s = this.c.createBufferSource(), b = this.flt('bandpass', f, 1.1), g = this.env(t, 2, d, 2, v); s.buffer = this.nz; s.loop = true; this.vib(b.frequency, t, d, .09, f * .45, 3); this.vib(g.gain, t, d, .13, v * .4, 3); s.connect(b); b.connect(g); g.connect(bus); s.start(t); s.stop(t + d); }
+  whisper(bus, t, d, v) { if ((t = this.at(t)) === null) return; for (let x = t; x < t + d;) { const l = .07 + rnd01() * .17; for (const f of [1300 + rnd01() * 900, 3600 + rnd01() * 1800]) { const s = this.c.createBufferSource(), b = this.flt('bandpass', f, 3.5), g = this.env(x, l * .35, l, l * .5, v * (f > 3000 ? .6 : 1)); s.buffer = this.nz; s.connect(b); b.connect(g); g.connect(bus); s.start(x, rnd01() * 4, l + .1); } x += l * (.8 + rnd01() * .9) + (rnd01() < .16 ? .35 : 0); } }
+  metal(bus, t, v, f, d = .8) { if ((t = this.at(t)) === null) return; for (const [h, g] of [[1, .7], [1.47, .5], [2.09, .55], [2.56, .4], [3.38, .3], [4.22, .25], [5.83, .18]]) { const e = this.c.createGain(); e.gain.setValueAtTime(v * g * .3, t); e.gain.exponentialRampToValueAtTime(1e-5, t + d / (1 + h * .18)); const w = this.osc('triangle', f * h * (1 + (rnd01() - .5) * .01), t, d); w.connect(e); e.connect(bus); } this.hit0(bus, t, .05, v * .4, f * 3); }
+}
+
+// Menu, 96 s. The theme: a falling fourth and a flat second (A D Eb D), first in the piano, then in the cellos, then under the choir.
+const THEME = [['D2 A2', 'D3 F3 A3'], ['D2 A2', 'D3 F3 Bb3'], ['Bb1 F2', 'D3 F3 Bb3'], ['A1 A2', 'Cs3 E3 A3'], ['G1 G2', 'D3 G3 Bb3'], ['Eb2 Bb2', 'Eb3 G3 Bb3'], ['D2 A2', 'D3 F3 A3'], ['A1 A2', 'Cs3 E3 G3'], ['Bb1 Bb2', 'D3 F3 A3'], ['F2 C3', 'C3 F3 A3'], ['G1 D2', 'Bb3 D3 G3'], ['A1 E2', 'Cs3 E3 A3']];
+const MOTIF = [[0, 'A4', 2], [2, 'D4', 3], [5, 'Eb4', 1.5], [6.5, 'D4', 1.5], [8, 'F4', 3], [11, 'E4', 2], [13, 'D4', 3], [16, 'Bb4', 2.5], [18.500, 'A4', 1.5], [20, 'G4', 2], [22, 'F4', 2], [24, 'E4', 4], [28, 'Cs4', 4]];
+function theme(b, t0) {
+  const lo = b.bus(.55, .5, -.12), up = b.bus(.3, .75, .22), vo = b.bus(.16, 1, 0), pn = b.bus(.5, .6, -.2), ce = b.bus(.5, .7, .12), bl = b.bus(.12, .9, .4), air = b.bus(.3, .4, 0);
+  THEME.forEach(([l, u], i) => { const t = t0 + i * 8, k = i / 12; b.strings(lo, n(l), t, 8, .15, { cut: 620, a: 1.6 }); b.strings(up, n(u), t, 8, i < 4 ? .034 : .052, { cut: 1500, a: 2.2 }); if (i > 1) b.choir(vo, n(u).map(x => x + (i > 7 ? 12 : 0)).slice(0, i > 5 ? 3 : 2), t + .3, 7.6, i > 7 ? .085 : .06, { vow: i > 7 ? 'a' : 'u', a: 2.6 }); if (i === 4 || i === 8 || i === 0) b.bell(bl, N(D.D3) * (i === 8 ? .75 : 1), t, .34, 11); if (i % 4 === 3) b.drum(lo, t + 4, .22, 44, 2.4); });
+  for (const [x, m, d] of MOTIF) { b.piano(pn, D[m], t0 + x, .34, { d: 6 }); b.piano(pn, D[m] - 12, t0 + x + .02, .16); b.strings(ce, D[m] - 12, t0 + 32 + x, d, .15, { a: .5, r: .9, cut: 1900, n: 4, vib: 13 }); }
+  for (const [x, m, d] of MOTIF) { b.choir(vo, D[m], t0 + 64 + x, d, .075, { a: .6, r: 1.4, vow: 'a' }); if (x % 8 === 0) b.piano(pn, D[m] - 12, t0 + 64 + x, .3); }
+  b.wind(air, t0, 96, .045, 380);
+}
+// Deck builder, 80 s. Sparse low piano over a held breath. Nothing asks for attention.
+const ARCH = [['D2 A2', 'F3 A3 E4'], ['Bb1 F2', 'F3 A3 D4'], ['G1 D2', 'F3 Bb3 D4'], ['A1 E2', 'E3 G3 C4'], ['D2 A2', 'F3 A3 C4'], ['F2 C3', 'E3 A3 C4'], ['Eb2 Bb2', 'G3 Bb3 D4'], ['Bb1 F2', 'F3 Bb3 D4'], ['G1 D2', 'G3 Bb3 F4'], ['A1 A2', 'E3 A3 D4']];
+function archive(b, t0) {
+  const pad = b.bus(.25, .7, -.1), pn = b.bus(.4, .75, .15), vo = b.bus(.08, .9, 0), or = b.bus(.2, .6, -.25), air = b.bus(.3, .3, 0), pat = [[0, 0], [1.5, 1], [3, 2], [5, 1], [6.5, 2]];
+  ARCH.forEach(([l, u], i) => { const t = t0 + i * 8, v = n(u); b.strings(pad, n(l), t, 8, .075, { cut: 480, a: 2.6, r: 2.6 }); b.organ(or, n(l)[0], t, 8, .045, { a: 2 }); if (i % 2) b.choir(vo, v.slice(0, 2), t, 8, .05, { vow: 'u', a: 3 }); b.piano(pn, n(l)[0], t, .24, { d: 8 }); for (const [x, k] of pat) if ((i + k + x * 2 | 0) % 5) b.piano(pn, v[k] + (i % 3 === 2 && k === 2 ? 12 : 0), t + x + .03 * k, .15 + .04 * ((i + k) % 2), { d: 6.5 }); }); b.wind(air, t0, 80, .03, 300);
+}
+// Match, 64 s at 60 BPM, in three layers over the same harmony: any of them can enter or leave at any moment.
+const FIELD = [['D2 A2', 'D3 F3 A3'], ['C2 G2', 'C3 F3 A3'], ['Bb1 F2', 'D3 F3 Bb3'], ['A1 E2', 'Cs3 E3 A3'], ['G1 D2', 'D3 G3 Bb3'], ['Eb2 Bb2', 'Eb3 G3 Bb3'], ['A1 E2', 'Cs3 G3 A3'], ['D2 A2', 'D3 F3 A3']];
+function bed(b, t0) {
+  const dr = b.bus(.5, .4, 0), st = b.bus(.2, .8, -.25), vo = b.bus(.06, 1, .25), air = b.bus(.35, .35, 0), wh = b.bus(.05, .55, -.6), bl = b.bus(.05, .8, .5);
+  FIELD.forEach(([l, u], i) => { const t = t0 + i * 8; b.strings(dr, n(l), t, 8, .10, { cut: 420, a: 2.8, r: 3 }); b.strings(st, n(u).slice(i % 2, i % 2 + 2), t + 1, 6, .026, { cut: 1100, a: 3, r: 3 }); if (i % 4 === 2) b.choir(vo, n(u)[2], t + 2, 5, .065, { vow: 'u', a: 2.4, r: 3 }); if (i === 5) b.whisper(wh, t + 2, 3.4, .05); if (i === 3) b.bell(bl, N(D.A2), t + 4, .2, 10); }); b.wind(air, t0, 64, .06, 340);
+}
+function tension(b, t0) {
+  const ce = b.bus(.55, .35, -.2), dm = b.bus(.55, .55, 0), hi = b.bus(.15, .8, .35), OST = [0, 0, 3, 0, 0, 1, 0, -2];
+  FIELD.forEach(([l, u], i) => { const t = t0 + i * 8, r = n(l)[0] + (n(l)[0] < 33 ? 12 : 0); for (let k = 0; k < 16; k++) { const q = OST[(k + i) % 8]; if (k % 8 === 7) continue; b.strings(ce, r + (q === 1 ? 0 : q === 3 ? 7 : q), t + k * .5, .17, k % 4 ? .11 : .18, { a: .025, r: .16, cut: 1000, n: 4, vib: 0 }); } for (const x of [0, 3.500, 4]) b.drum(dm, t + x, x === 0 ? .38 : .22, 47, 1.7); b.strings(hi, n(u)[2] + 12, t, 8, .022, { a: 3.5, cut: 2600, vib: 10 }); });
+}
+function drama(b, t0) {
+  const vo = b.bus(.25, .95, 0), br = b.bus(.45, .55, -.15), or = b.bus(.25, .6, .2), dm = b.bus(.6, .65, 0), bl = b.bus(.12, .8, -.4);
+  FIELD.forEach(([l, u], i) => { const t = t0 + i * 8, v = n(u); for (const [x, d] of [[0, 3.4], [4, 1.6], [6, 1.7]]) { b.choir(vo, v.concat(v[0] + 12), t + x, d, .072, { vow: x ? 'o' : 'a', a: x ? .35 : .7, r: 1.3 }); b.choir(vo, n(l)[0] + 12, t + x, d, .10, { vow: 'a', a: .35, r: 1.1 }); } b.strings(br, n(l).concat(n(l)[0] + 12), t, 8, .12, { cut: 1500, a: .5 }); b.organ(or, n(l), t, 8, .06); for (const x of [0, 1, 2.5, 4, 5, 6, 6.5, 7]) b.drum(dm, t + x, x % 4 ? .24 : .5, x % 4 ? 62 : 43, x % 4 ? .9 : 2.2); if (i % 4 === 0) b.bell(bl, N(D.D3), t, .4, 10); });
+}
+// Opening, 13 s: breath, a rising cluster, silence, then the name falls at 4.0 s.
+function opening(b) {
+  const a = b.bus(.5, .6), v = b.bus(.25, 1), w = b.bus(.3, .5), d = b.bus(.7, .7), l = b.bus(.2, .9, .3); b.wind(w, 0, 12, .10, 330); b.strings(a, [26, 33], .2, 4, .16, { cut: 380, a: 3 }); b.strings(a, n('D3 Eb3 A3'), 1.6, 2, .05, { a: 2, r: .4, cut: 1800 }); b.choir(v, n('D3 Eb3'), 1.4, 2.2, .08, { a: 2.1, r: .4, vow: 'u' });
+  b.drum(d, 4, .75, 36, 4.5); b.drum(d, 4.02, .4, 58, 2); b.hit(d, 4, 1.8, .16, 900, 'lowpass', .7, 90); b.bell(l, N(D.D3), 4, .6, 9); b.bell(l, N(D.D2), 4, .4, 9); b.choir(v, n('D3 F3 A3 D4 F4'), 4, 3.6, .12, { a: .22, r: 4, vow: 'a' }); b.strings(a, n('D2 A2 D3 F3'), 4, 4.2, .14, { a: .12, r: 4, cut: 1500 }); b.organ(a, n('D2 A2'), 4, 4, .10, { a: .2 });
+}
+const LOOPS = { 'score-theme': [theme, 96], 'score-archive': [archive, 80], 'score-bed': [bed, 64], 'score-tension': [tension, 64], 'score-drama': [drama, 64] };
+const SHOTS = {
+  rise: [2.6, b => { const v = b.bus(.35, .8), d = b.bus(.7, .4); b.choir(v, n('D3 A3'), 0, .9, .16, { a: .5, r: 1.1, vow: 'a' }); b.drum(d, .5, .45, 46, 1.6); b.hit(d, 0, .6, .07, 500, 'bandpass', .6, 1800); }],
+  burn: [2.2, b => { const d = b.bus(.8, .5); b.hit(d, 0, 1.6, .5, 1600, 'lowpass', .8, 160); for (let i = 0; i < 26; i++) b.hit(d, .05 + rnd01() * 1.3, .03, .16 * rnd01(), 2500 + rnd01() * 3000); b.drum(d, .02, .5, 40, 1.4); }],
+  whisper: [2.2, b => { b.whisper(b.bus(.6, .7), 0, 1.5, .32); }],
+  chain: [.9, b => { const d = b.bus(.9, .25); for (let i = 0; i < 7; i++) b.metal(d, i * .055 + rnd01() * .03, .26 * (1 - i * .09), 1500 + rnd01() * 1300, .16); b.hit(d, .4, .12, .2, 300, 'lowpass'); }],
+  door: [3, b => { const d = b.bus(.8, .7); for (let i = 0; i < 46; i++) b.hit(d, i * .026 + rnd01() * .01, .05, .10 + .07 * Math.sin(i * .5), 300 + 90 * Math.sin(i * .21) + rnd01() * 60, 'bandpass', 9); b.drum(d, 1.35, .8, 39, 1.6); b.hit(d, 1.35, .3, .5, 700, 'lowpass'); b.metal(d, 1.42, .12, 420, .7); }],
+  block: [1.3, b => { const d = b.bus(.85, .45); b.metal(d, 0, .7, 620, 1.1); b.metal(d, .03, .4, 905, .8); b.drum(d, 0, .4, 70, .4); }],
+  act: [1.6, b => { const d = b.bus(.8, .6); b.drum(d, 0, .5, 50, 1.2); b.drum(d, .16, .32, 50, 1.1); b.whisper(b.bus(.2, .5), .1, .5, .12); }],
+  fight: [2, b => { const d = b.bus(.8, .6); b.drum(d, 0, .8, 44, 1.6); b.metal(d, .04, .34, 760, 1); b.strings(b.bus(.4, .6), n('D2 Eb2'), 0, .5, .2, { a: .03, r: .7, cut: 1700 }); }],
+  coin: [.7, b => { const d = b.bus(.9, .3); b.metal(d, 0, .3, 1900, .45); b.metal(d, .07, .16, 2350, .35); }],
+  stone: [.18, b => { const d = b.bus(1, .06); b.hit(d, 0, .05, .34, 1400, 'bandpass', 1.4); b.hit(d, .012, .08, .2, 360, 'lowpass'); }],
+  wax: [.7, b => { const d = b.bus(1, .2); b.drum(d, 0, .55, 74, .28); b.hit(d, .02, .2, .3, 900, 'lowpass', .8, 200); }],
+  crypt: [4.5, b => { const v = b.bus(.3, 1), d = b.bus(.7, .6); b.choir(v, n('D3 F3 A3 D4'), 0, 1.6, .13, { a: .3, r: 2.6, vow: 'a' }); b.bell(d, N(D.D3), 0, .5, 4); b.drum(d, 0, .6, 42, 2); b.organ(v, n('D2 A2'), 0, 1.6, .12, { a: .2 }); }]
+};
+const NAMES = ['opening', ...Object.keys(LOOPS), ...Object.keys(SHOTS)];
+async function renderPiece(k) {
+  seed = 7; const loop = LOOPS[k], SL = 4, TAIL = 17; let dur, peak, C = 2, ys, a = 0;
+  if (loop) {
+    // Notes that ring past the end wrap to the beginning; 3 s of the start are repeated at the end for the crossfade.
+    const [f, d] = loop; dur = d + 3; peak = .72; const D0 = d * SR; ys = [0, 1].map(() => new Float32Array(dur * SR)); const jobs = [...Array.from({ length: d / SL }, (_, i) => [i * SL, i * SL + SL, SL + TAIL, '-']), [0, 1, d + 4, 'wind']];
+    const work = async () => { for (let q; (q = jobs.shift());) { const b = new Band(q[2], 2, q[0], q[1], q[3]); f(b, 0); const r = await b.c.startRendering(), o = Math.round(q[0] * SR); for (const c of [0, 1]) { const s = r.getChannelData(c), y = ys[c]; for (let i = 0; i < s.length; i++) y[(o + i) % D0] += s[i]; } } }; await Promise.all(Array.from({ length: 6 }, work)); for (const y of ys) y.copyWithin(D0, 0, 3 * SR);
+  } else { let L; if (k === 'opening') { L = new Band(13); opening(L); dur = 13; peak = .9; } else { const [d, f] = SHOTS[k]; L = new Band(d, C = 1); f(L); dur = d; peak = .85; } const r = await L.c.startRendering(); ys = Array.from({ length: C }, (_, i) => r.getChannelData(i)); }
+  // Gentle saturation instead of a compressor: the same curve everywhere, so the loop point stays exact.
+  { let p = 0; for (const y of ys) for (const z of y) p = Math.max(p, Math.abs(z)); for (const y of ys) for (let i = 0; i < y.length; i++) y[i] = Math.tanh(y[i] / p * 1.7); }
+  const m = Math.round(dur * SR); let pk = 0, e = 0; for (const y of ys) for (let i = a; i < a + m; i++) { pk = Math.max(pk, Math.abs(y[i])); e += y[i] * y[i]; } const g = peak / (pk || 1), b = new ArrayBuffer(44 + m * C * 2), v = new DataView(b), S = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  S(0, 'RIFF'); v.setUint32(4, 36 + m * C * 2, true); S(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, C, true); v.setUint32(24, SR, true); v.setUint32(28, SR * C * 2, true); v.setUint16(32, C * 2, true); v.setUint16(34, 16, true); S(36, 'data'); v.setUint32(40, m * C * 2, true);
+  const shot = !LOOPS[k] && k !== 'opening'; for (let i = 0; i < m; i++) for (let c = 0; c < C; c++) v.setInt16(44 + (i * C + c) * 2, Math.max(-1, Math.min(1, ys[c][a + i] * g * (shot ? Math.min(1, (m - i) / (SR * .12)) : k === 'opening' ? Math.min(1, (m - i) / (SR * 2)) : 1))) * 32767, true);
+  return { k, wav: b, sec: dur, peak: +pk.toFixed(3), rms: +(20 * Math.log10(Math.sqrt(e / m / C) * g)).toFixed(1) };
+}
