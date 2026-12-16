@@ -1,5 +1,5 @@
-// Versão leve para Windows: um .exe com o jogo embutido, aberto em janela própria pelo Microsoft Edge do sistema.
-// Sem servidor e sem instalação. Arquivos e progresso ficam em %LOCALAPPDATA%\AntediluvianTales.
+// Light Windows build: one .exe with the game inside, opened in its own window by the system Microsoft Edge.
+// No server, no install. Files and progress live in %LOCALAPPDATA%\AntediluvianTales (old name kept so saves survive).
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -8,8 +8,8 @@ using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Antediluvian Tales")]
-[assembly: AssemblyProduct("Antediluvian Tales")]
+[assembly: AssemblyTitle("Carmesim")]
+[assembly: AssemblyProduct("Carmesim")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 static class Launcher {
@@ -32,10 +32,10 @@ static class Launcher {
                     var i = new FileInfo(to); if (i.Exists && i.Length == f.Length && i.LastWriteTime == f.LastWriteTime.DateTime) continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(to)); f.ExtractToFile(to, true);
                 }
-            var edge = Edge(); if (edge == null) { MessageBox.Show("O Microsoft Edge não foi encontrado. Use o instalador completo.", "Antediluvian Tales"); return 1; }
+            var edge = Edge(); if (edge == null) { MessageBox.Show("Microsoft Edge was not found. Please use the full installer.", "Carmesim"); return 1; }
             var url = new Uri(Path.Combine(app, "index.html")).AbsoluteUri;
             Process.Start(new ProcessStartInfo(edge, "--app=\"" + url + "\" --user-data-dir=\"" + Path.Combine(home, "perfil") + "\" --window-size=1440,900 --no-first-run --no-default-browser-check --disable-sync --disable-features=msImplicitSignin,msEdgeSidebarV2 " + string.Join(" ", args)) { UseShellExecute = false });
             return 0;
-        } catch (Exception e) { MessageBox.Show(e.Message, "Antediluvian Tales"); return 1; }
+        } catch (Exception e) { MessageBox.Show(e.Message, "Carmesim"); return 1; }
     }
 }

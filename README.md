@@ -1,40 +1,43 @@
-# Antediluvian Tales
+# Carmesim
 
-Cliente solo de *Vampire: The Eternal Struggle* com bots e resolução automática, para testar decks. HTML, CSS e JavaScript puros: `index.html` abre direto no navegador.
+Solo client for *Vampire: The Eternal Struggle* with bots and automatic rules, made for testing decks. Plain HTML, CSS and JavaScript: `index.html` opens straight in the browser.
 
-## Baixar
+## Download
 
-Cada envio para `main` gera os instaladores em **Actions → desktop → Artifacts**. Uma tag `v1.0.0` publica os mesmos arquivos em **Releases**.
+Every push to `main` builds the installers in **Actions → desktop → Artifacts**. A `v1.0.0` tag publishes the same files in **Releases**.
 
-| Sistema | Arquivo |
+| System | File |
 | --- | --- |
-| Windows x64 | `.exe` (NSIS), `.msi` e executável portátil |
-| macOS Intel | `.dmg` e `.app.zip` (`x86_64-apple-darwin`) |
-| macOS Apple Silicon | `.dmg` e `.app.zip` (`aarch64-apple-darwin`) |
+| Windows x64 | `.exe` (NSIS), `.msi` and a portable executable |
+| macOS Intel | `.dmg` and `.app.zip` (`x86_64-apple-darwin`) |
+| macOS Apple Silicon | `.dmg` and `.app.zip` (`aarch64-apple-darwin`) |
 
-Nenhum binário tem assinatura paga. No Windows, o SmartScreen pede **Mais informações → Executar assim mesmo**. No macOS, abra uma vez e libere em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**. Para tirar os avisos é preciso um certificado de assinatura de código (Windows) e uma conta Apple Developer com notarização (macOS).
+No binary has a paid signature. On Windows, SmartScreen asks for **More info → Run anyway**. On macOS, open it once and allow it in **System Settings → Privacy & Security → Open Anyway**. Removing those warnings needs a Windows code signing certificate and an Apple Developer account with notarisation.
 
-## Compilar
+## Build
 
-- `scripts/build-windows-lite.ps1`: executável leve, só com o que vem no Windows; abre no Edge do sistema.
-- `scripts/build-windows.ps1`: instaladores Tauri (Node, Rust e Build Tools C++).
-- `scripts/build-macos.sh [x86_64|aarch64|universal]`: app e DMG (Node, Rust e Xcode CLT).
-- `node tests/smoke.mjs`: 60 partidas completas entre bots.
+- `scripts/build-windows-lite.ps1`: light executable, only needs what ships with Windows; opens in the system Edge.
+- `scripts/build-windows.ps1`: Tauri installers (Node, Rust and C++ Build Tools).
+- `scripts/build-macos.sh [x86_64|aarch64|universal]`: app and DMG (Node, Rust and Xcode CLT).
+- `node tests/smoke.mjs`: 60 full games between bots. `node tests/rules.mjs`: cards, hand eligibility, save and resume, settings, audio fallback.
+- `python3 scripts/fetch-audio.py`: rebuilds `assets/audio` from the original CC0 files (macOS).
 
-## Sem internet
+## Offline
 
-Regras, textos, fontes e ícones vão no pacote. As artes não: são baixadas do KRCG na primeira vez em que a carta aparece e ficam guardadas no aparelho.
+Rules, texts, rulings, fonts, icons, music and effects ship with the game. Card art does not: it is downloaded from KRCG the first time a card appears and then kept on the device. Until then the card shows its text.
 
-## Roteiro de teste
+## Saving
 
-1. **Login:** clique no selo com o campo vazio (aviso de uma linha, foco no campo). Escreva um apelido e tecle Enter.
-2. **Onboarding:** escolha um dos três estilos com as setas e Enter; escolha nome e brasão.
-3. **Cenas:** arraste a carta até a presa; jogue a Disciplina no vampiro que age; gaste o último sangue e toque no vampiro em torpor.
-4. **Partida:** abra **?** no meio do turno, jogue uma cena e volte: nada pode ter mudado.
-5. **Teclado:** Tab, setas, Enter, Esc; `I` inspeciona, `H` abre o histórico.
-6. **Movimento reduzido:** ligue a opção do sistema e repita; nada deve se mover.
-7. **Pacote:** abra o executável sem internet e confira se o perfil continua lá na segunda vez.
+A match is saved after each of your decisions and can be resumed from **Continue game**. The save holds the decks, the shuffle seed and your decisions, and is replayed when you come back. A damaged save, or one from a version with different rules, is removed with a notice; decks, profiles and settings are kept separately.
 
-## Créditos
+## Keyboard
 
-Projeto de fã, sem vínculo oficial. *Vampire: The Eternal Struggle* e seus textos pertencem à Paradox Interactive AB. Dados de cartas: [KRCG](https://static.krcg.org). Fontes Cinzel e Alegreya Sans: SIL Open Font License.
+Tab and arrows move, Enter or Space choose, Esc closes or cancels, `I` inspects a card, `H` opens the history, `P` pauses the bots, Space shows the next play, `M` mutes.
+
+## Credits
+
+Fan project with no official affiliation. *Vampire: The Eternal Struggle* and its texts belong to Paradox Interactive AB. Card data and rulings: [KRCG](https://static.krcg.org). Fonts Cinzel and Alegreya Sans: SIL Open Font License. Music and sound: see [CREDITS_AUDIO.md](CREDITS_AUDIO.md).
+
+## Rendering
+
+Cards and text are HTML. `js/stage.js` adds two WebGL2 canvases: the lit table and the blood in the medallions behind them, and at most 150 particles above. Materials are generated once into two 1024 px textures. Without WebGL2, after a lost context or with Settings > Graphics > Simple, the CSS table takes over. Reduce motion redraws only when the table changes.

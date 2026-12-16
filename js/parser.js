@@ -8,6 +8,20 @@ const CLANW = "([a-zà-ú' ]+?)";
 
 // [tipos|null, regex, função]. A função pode devolver false para não consumir.
 const RULES = [
+  ['C', /strike: hand strike(?: at \+(\d) damage)? or use a melee weapon strike(?: at \+(\d) damage)?\.?(?: this strike is at \+(\d) damage)?/, (e, m) => { e.strike = { hand: +(m[3] || m[1] || 0) }; e.mel = +(m[3] || m[2] || 0); }],
+  ['C', /strike: hand strike at \+(\d) damage, aggravated[.,]?/, (e, m) => { e.strike = { hand: +m[1], agg: 1 }; }],
+  ['C', /,? ?with an additional strike\b/, e => { e.addl = 1; }],
+  ['C', /,? ?with (?:an|1) optional press,? only usable to (?:continue|end) combat[.,]?/, e => { e.oPress = 1; }],
+  ['E', /^\s*(?:unique )?(?:electronic )?equipment\./, () => { }],
+  ['E', /strength ?\+(\d) damage each strike(, only usable once each combat)?\./, (e, m) => { e.strike = { hand: +m[1], wpn: 1, o1: m[2] ? 1 : 0 }; }],
+  ['E', /(\d)(r)? damage each strike(?:(, only usable once each combat)?\.)( this weapon is only usable once each combat\.)?/, (e, m) => { e.strike = { dmg: +m[1], r: m[2] ? 1 : 0, wpn: 1, o1: m[3] || m[4] ? 1 : 0 }; }],
+  ['E', /strike: strength(?:\+(\d))? aggravated damage[.,]?/, (e, m) => { e.strike = { hand: +(m[1] || 0), agg: 1, wpn: 1 }; }],
+  ['E', /a minion (?:may|can) have only (?:1|one) vehicle\./, e => { e.veh = 1; }],
+  ['R', /this reacting vampire gains (\d) votes\./, (e, m) => { e.votes = +m[1]; e.poll = 1; }],
+  ['R', /only usable during the referendum of a political action[.,]?/, e => { e.poll = 1; }],
+  ['R', /only usable during a bleed against you\./, e => { e.bleedMe = 1; }],
+  ['R', /a vampire cannot play both <?([^<>.]*?)>? and (?:cards named )?<([^>]*)> during the same action\./, (e, m) => { e.excl = m[2]; }],
+  ['K', /^\s*\d votes? \(titled\)\s*[:.]?/, () => { }],
   // ---- requisitos e textos sem efeito próprio
   [null, /[^.]*does not count as equipment[^.]*\./, () => { }],
   [null, /do not replace until (?:your (?:next )?(\w+) phase|(?:after )?(?:the|this) (?:current )?action|the end of the action)[.,]?/, (e, m) => { e.norep = m[1] || 'end'; }],
@@ -275,7 +289,8 @@ const RULES = [
   ['TL', /but [a-z0-9'’ ]+ has (\d) life(?: and (\d) strength)?[.,]?/, (e, m) => { e.life = +m[1]; if (m[2]) e.s0 = +m[2]; }],
   ['T', /[a-z ]*with (\d) life[.,]?/, (e, m) => { e.life = +m[1]; }],
   ['L', /this ally can perform actions the turn it is recruited[.,]?/, e => { e.haste = 1; }],
-  [null, /(?:a|each) (?:minion|vampire) can have only one [^.]*\./, e => { e.one1 = 1; }]
+  [null, /(?:a|each) (?:minion|vampire) can have only one [^.]*\./, e => { e.one1 = 1; }],
+  ['C', /this strike cannot be dodged[.,]?/, e => { if (e.strike) e.strike = { ...e.strike, nd: 1 }; }]
 ];
 // Bônus contínuos (vampiros, equipamentos, lacaios, aliados, mestres ligados)
 const BONUS = /(?:(?:the (?:bearer|employer)|this (?:vampire|minion|ally)|he|she|they|you|[a-z0-9'’àáâãéêíóôõúüñç-]+(?: [a-z0-9'’àáâãéêíóôõúüñç-]+){0,3}) (?:gets?|has|have) )?([+-]\d) (bleed|strength|stealth|intercept|hunt|hand size|transfers?|master phase action|discard phase action)( when hunting| (?:on|during) political actions| (?:on|during) undirected actions| during bleed actions directed at you| when bleeding| during actions directed at (?:you|their controller)| on (?:each of )?(?:his|her|their) actions)?(?= ?[.,]| and |$)/;
@@ -305,6 +320,7 @@ const HAND = {
 
 function applyRules(text, kind, e) {
   let t = ' ' + text.toLowerCase().replace(/ⓓ/g, '(d)').replace(/\s+/g, ' ').trim() + ' ';
+  if (kind === 'P') t = t.replace(/if (?:this|the) referendum (?:is successful|passes|succeeds), put this card (on|in)/g, (m, a) => `successful referendum means this card is put ${a}`).replace(/if (?:this|the) referendum (?:is successful|passes|succeeds), /g, 'successful referendum means ').replace(/(?:during|in) this referendum, each (?:ready )?([a-z' ]+?) gets (?:\+|an |a )?(\d )?(?:an? )?(?:additional |extra )?votes?/, (m, a, n) => `in this referendum, each ready ${a} gets +${(n || '1').trim()} vote`).replace(/this could lead to a contested title\./, '');
   const bs = t.match(/\+(\d) stealth (?:\(d\) )?(?:[a-z]+ )?action\.?/);
   if (bs && 'AP'.includes(kind)) { e.bst = +bs[1]; t = t.replace(bs[0], '(d)'.repeat(/\(d\)/.test(bs[0]))); }
   else if (bs && kind === 'A') e.bst = +bs[1];
@@ -338,12 +354,15 @@ function parseCard(c) {
     if (h && /camarilla|sabbat|independent|anarch|laibon/i.test(h[1])) { c.sect = h[1].match(/camarilla|sabbat|independent|anarch|laibon/i)[0].toLowerCase(); c.city = (h[1].match(/ of (?:the )?(.+)$/) || [])[1] || ''; x = x.slice(h[0].length); }
     const own = norm(c.n).split(' '); if (/\bscarce\b/i.test(x)) e.scarce = 1; if (/cannot commit diablerie/i.test(x)) e.noDiab = 1; if (/non-unique/i.test(x)) e.nonU = 1;
     x = x.replace(/scarce\.|[^.]*cannot commit diablerie\.|[^.]*has \d votes? \(titled\)\./ig, '');
-    left = applyRules(x.replace(/Dr\.|Mr\.|St\./g, ''), 'K', e);
+    const base = { ...e }, gram = (t, o) => (typeof Grammar === 'undefined' ? t : Grammar.run(c, t, o)), clean = t => t.replace(/Dr\.|Mr\.|St\./g, '');
+    left = applyRules(clean(x), 'K', e);
     if (mt) { // texto que só vale depois da fusão
       const g = { e: {} }, q = mt.match(/^\s*(?:(camarilla|sabbat|independent|anarch|laibon)\b\s*)?(?:[a-z' ]*?(primogen|prince|justicar|inner circle|archbishop|bishop|cardinal|regent|priscus|baron|magaji)\b(?: of (?:the )?([^.:]+))?)?\s*[.:]/i); let y = mt;
-      if (q && (q[1] || q[2])) { g.sect = q[1]?.toLowerCase(); g.title = q[2]?.toLowerCase(); g.city = q[3] || ''; y = y.slice(q[0].length); } if (y.trim()) mleft = applyRules(y, 'K', g.e); e.mg = g;
+      if (q && (q[1] || q[2])) { g.sect = q[1]?.toLowerCase(); g.title = q[2]?.toLowerCase(); g.city = q[3] || ''; y = y.slice(q[0].length); } if (y.trim()) { y = gram(y, g.e); mleft = y.trim() ? applyRules(clean(y), 'K', g.e) : 0; } e.mg = g;
     }
-    const H = HAND[c.adv ? c.n + ' (ADV)' : c.n], R = H && c.ty.includes('Vampire') && H(e, { k: 'K', c }); if (R) { const was = left; Object.assign(e, R); left = e.part ? Math.max(1, was) : 0; if (e.mgOK) mleft = 0; } left += mleft;
+    const H = HAND[c.adv ? c.n + ' (ADV)' : c.n], R = H && c.ty.includes('Vampire') && H(e, { k: 'K', c }); if (R) { const was = left; Object.assign(e, R); left = e.part ? Math.max(1, was) : 0; if (e.mgOK) mleft = 0; }
+    else { const z = { ...base }, y = gram(x, z), n = y.trim() ? applyRules(clean(y), 'K', z) : 0; if (e.mg) z.mg = e.mg; for (const k in e) delete e[k]; Object.assign(e, z); left = n; } // no script of its own: the grammar reads it
+    left += mleft;
     c.auto = !left ? 2 : Object.keys(e).some(k => k !== 'rem') ? 1 : 0; return c.modes = [{ k: 'K', req: [], e }];
   }
   const raw = [];
@@ -357,12 +376,13 @@ function parseCard(c) {
   }
   if (!raw.length) raw.push({ req: c.dr.map(d => [d, 1]), alt: false, mk: [], x: '' });
   // Duas tecnologias numa linha: "[obf] [ACTION MODIFIER] ..."
+  const said = k => typeof Grammar !== 'undefined' && !HAND[c.n] && Grammar.card(c, k);
   let prev = null;
   for (const r of raw) {
     for (const k of (r.mk.length ? r.mk : kinds)) {
       const above = /as above/i.test(r.x), e = above && prev ? JSON.parse(JSON.stringify(prev.e)) : {};
       const txt = (above ? '' : pre.join(' ') + ' ') + r.x; total += txt.split(' ').length;
-      let l = applyRules(txt, k, e); if (above && prev) l += prev.left * 0;
+      const own = said(k); let l = own ? (Object.assign(e, own.e), own.rest.trim() ? applyRules(own.rest, k, e) : 0) : applyRules(txt, k, e); if (above && prev) l += prev.left * 0;
       const mo = { k, req: r.req, alt: r.alt, e, x: r.x || pre.join(' '), left: l }; out.push(mo); if (!above || !prev) prev = mo; left += l;
     }
   }
@@ -381,16 +401,16 @@ function parseCard(c) {
 }
 
 const DISC = { ani: 'Animalism', aus: 'Auspex', cel: 'Celerity', dom: 'Dominate', for: 'Fortitude', obf: 'Obfuscate', pot: 'Potence', pre: 'Presence', pro: 'Protean', tha: 'Blood Sorcery', obl: 'Oblivion', dem: 'Dementation', qui: 'Quietus', ser: 'Serpentis', vic: 'Vicissitude', chi: 'Chimerstry', obt: 'Obtenebration', nec: 'Necromancy', tem: 'Temporis', san: 'Sanguinus', val: 'Valeren', vis: 'Visceratika', mel: 'Melpominee', myt: 'Mytherceria', spi: 'Spiritus', abo: 'Abombwe', dai: 'Daimoinon', tha2: '' };
-const TYPEPT = { Action: 'Ação', 'Action Modifier': 'Modificador', Reaction: 'Reação', Combat: 'Combate', Master: 'Mestre', 'Political Action': 'Ação política', Equipment: 'Equipamento', Retainer: 'Lacaio', Ally: 'Aliado', Event: 'Evento', Vampire: 'Vampiro', Imbued: 'Imbuído', Power: 'Poder', Conviction: 'Convicção' };
+const TYPEPT = { Action: 'Action', 'Action Modifier': 'Action Modifier', Reaction: 'Reaction', Combat: 'Combat', Master: 'Master', 'Political Action': 'Political Action', Equipment: 'Equipment', Retainer: 'Retainer', Ally: 'Ally', Event: 'Event', Vampire: 'Vampire', Imbued: 'Imbued', Power: 'Power', Conviction: 'Conviction' };
 
 // Resumo curto do efeito, em português, para os botões.
 function brief(e, k) {
   const o = [], s = e.strike;
-  if (e.act) o.push({ bleed: `bleed +${e.act.n}`, fight: 'entrar em combate', unc: `+${e.act.n} sangue na influência`, self: 'fica neste vampiro', play: 'entra em jogo', search: 'buscar equipamento', burn: 'queimar ' + (e.act.what === 'location' ? 'local' : 'equipamento'), steal: 'roubar ' + (e.act.what === 'location' ? 'local' : 'equipamento'), drain: `presa perde ${e.act.n}`, peek: 'ver a mão da presa', gain: `+${e.act.n} sangue`, pool: `+${e.act.n} pool` }[e.act.t]);
-  if (e.st) o.push(`+${e.st} stealth`); if (e.int) o.push(`+${e.int} intercept`); if (e.bl) o.push(`+${e.bl} bleed`); if (e.votes) o.push(`+${e.votes} votos`);
-  if (e.bint) o.push(`−${e.bint} intercept`); if (e.fail) o.push('bloqueio falha'); if (e.wake) o.push('acordar'); else if (e.unl) o.push('destravar'); if (e.bounce) o.push('desviar bleed'); if (e.setStr) o.push('força ' + e.setStr); if (e.archon) o.push('queima quem sangra'); if (e.delay) o.push('cancela a votação'); if (e.reduce) o.push(`−${e.reduce} bleed`);
-  if (s) o.push(strikeName(s)); if (e.strike2) o.push('ou esquiva'); if (e.addl) o.push(`${e.addl} golpe extra`); if (e.man || e.oMan) o.push('manobra'); if (e.press || e.oPress) o.push('pressão');
-  if (e.prev) o.push(e.prev > 50 ? 'previne tudo' : `previne ${e.prev}`); if (e.prevX !== undefined) o.push(`previne X+${e.prevX}`); if (e.str) o.push(`+${e.str} força`); if (e.env) o.push(`${e.env} dano ambiental`); if (e.grap) o.push('só golpes de mão'); if (e.taste) o.push('recupera sangue'); if (e.noV) o.push('vampiros não bloqueiam'); if (e.capt) o.push('sangue pelos votos'); if (e.endAct) o.push('encerra a ação');
+  if (e.act) o.push({ bleed: e.act.n ? `bleed +${e.act.n}` : "bleed", fight: 'enter combat', unc: `+${e.act.n} blood on an uncontrolled vampire`, self: 'stays on this vampire', play: 'enters play', search: 'search for equipment', burn: 'burn ' + (e.act.what === 'location' ? 'location' : 'equipment'), steal: 'steal ' + (e.act.what === 'location' ? 'location' : 'equipment'), drain: `prey burns ${e.act.n}`, peek: "look at your prey's hand", gain: `+${e.act.n} blood`, pool: `+${e.act.n} pool` }[e.act.t]);
+  if (e.st) o.push(`+${e.st} stealth`); if (e.int) o.push(`+${e.int} intercept`); if (e.bl) o.push(`+${e.bl} bleed`); if (e.votes) o.push(`+${e.votes} votes`);
+  if (e.bint) o.push(`−${e.bint} intercept`); if (e.fail) o.push('block fails'); if (e.wake) o.push('wake'); else if (e.unl) o.push('unlock'); if (e.bounce) o.push('redirect the bleed'); if (e.setStr) o.push('strength ' + e.setStr); if (e.archon) o.push('burn the bleeding minion'); if (e.delay) o.push('cancel the referendum'); if (e.reduce) o.push(`−${e.reduce} bleed`);
+  if (s) o.push(strikeName(s)); if (e.strike2) o.push('or dodge'); if (e.addl) o.push(`${e.addl} additional strike`); if (e.man || e.oMan) o.push('maneuver'); if (e.press || e.oPress) o.push('press');
+  if (e.prev) o.push(e.prev > 50 ? 'prevent all' : `prevent ${e.prev}`); if (e.prevX !== undefined) o.push(`prevent X+${e.prevX}`); if (e.str) o.push(`+${e.str} strength`); if (e.env) o.push(`${e.env} environmental damage`); if (e.grap) o.push('hand strikes only'); if (e.taste) o.push('regain blood'); if (e.noV) o.push('vampires cannot block'); if (e.capt) o.push('blood for votes'); if (e.endAct) o.push('end the action');
   return o.filter(Boolean).join(', ');
 }
-const strikeName = s => s.ce ? 'combate termina' : s.dodge ? 'esquiva' : s.ko ? 'manda ao torpor' : s.breakW ? 'destrói arma' : s.steal ? `rouba ${s.steal}` : s.hand !== undefined ? (s.wpn ? 'arma' : 'mão') + (s.hand ? ` +${s.hand}` : '') + (s.agg ? ' agravado' : '') : `${s.dmg}${s.r ? 'R' : ''} dano${s.agg ? ' agravado' : ''}`;
+const strikeName = s => s.ce ? 'combat ends' : s.dodge ? 'dodge' : s.ko ? 'send to torpor' : s.breakW ? 'destroy weapon' : s.steal ? `steal ${s.steal} blood` : s.hand !== undefined ? (s.wpn ? 'weapon' : 'hand') + (s.hand ? ` +${s.hand}` : '') + (s.agg ? ' aggravated' : '') : `${s.dmg}${s.r ? 'R' : ''} damage${s.agg ? ' aggravated' : ''}`;

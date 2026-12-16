@@ -1,6 +1,6 @@
 // Base de cartas: vem no pacote (data/cards.js) e, com internet, é renovada em segundo plano a cada 14 dias.
 const DB = { cards: {}, list: [], names: new Map(), precons: [], date: null };
-const SRC = 'https://static.krcg.org/data/vtes.json', CACHE = 'slim-3';
+const SRC = 'https://static.krcg.org/data/vtes.json', CACHE = 'slim-4';
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/™/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '').replace(/ the$/, '');
 
@@ -17,7 +17,8 @@ function slim(c) {
   return {
     id: c.id, n: c.printed_name, k: c.kind === 'Crypt', ty: c.types, x: c.text || '', cost: c.cost ? [c.cost.type[0], c.cost.value] : null, tr: !!c.trifle,
     cr: c.clan_requirement || [], dr: c.discipline_requirement?.disciplines || [], clan: c.clan || '', cap: c.capacity || 0, grp: c.group || '',
-    d: c.disciplines || [], title: c.title || '', adv: !!c.advanced, img: c.url, ban: !!c.banned, v5: (c.formats || []).includes('V5'), pre, alt: (c.name_variants || []).map(v => v.name)
+    d: c.disciplines || [], title: c.title || '', adv: !!c.advanced, img: c.url, ban: !!c.banned, v5: (c.formats || []).includes('V5'), pre, alt: (c.name_variants || []).map(v => v.name),
+    r: (c.rulings || []).map(r => [(r.references || []).reduce((t, f) => t.replace(f.text, ''), r.text).trim(), (r.references || []).map(f => [f.label, f.url])])
   };
 }
 
@@ -50,7 +51,7 @@ const Art = {
   }
 };
 
-const SETN = { V5: 'Quinta Edição', V5A: 'Quinta Edição', V5C: 'Quinta Edição', SV5: 'Sabbat V5' };
+const SETN = { V5: 'Fifth Edition', V5A: 'Fifth Edition', V5C: 'Fifth Edition', SV5: 'Sabbat V5' };
 function buildPrecons() {
   const m = {};
   for (const c of DB.list) for (const k in c.pre) (m[k] = m[k] || []).push([c.id, c.pre[k]]);
@@ -59,7 +60,7 @@ function buildPrecons() {
     for (const [id, n] of m[k]) { const c = DB.cards[id]; if (c.k) { cr += n; clans[c.clan] = (clans[c.clan] || 0) + n; } else li += n; }
     if (cr !== 12 || li < 60 || li > 90) continue;
     const set = k.split('/')[0], b = k.split('/')[1], clan = Object.entries(clans).sort((a, b) => b[1] - a[1])[0];
-    const name = clan[1] >= 7 ? clan[0] : (b.startsWith('P') && b.length > 4 ? 'Path of ' + b.slice(1) : clan[0] + ' e aliados');
+    const name = clan[1] >= 7 ? clan[0] : (b.startsWith('P') && b.length > 4 ? 'Path of ' + b.slice(1) : clan[0] + ' and allies');
     DB.precons.push({ id: 'pre:' + k, name, clan: clan[0], set, tag: SETN[set] || set, main: !!SETN[set], pre: true, cards: Object.fromEntries(m[k]) });
   }
   DB.precons.sort((a, b) => (b.main - a.main) || a.tag.localeCompare(b.tag) || a.name.localeCompare(b.name));
@@ -74,11 +75,11 @@ const Decks = {
   split(d) { const cr = [], li = []; for (const id in d.cards) { const c = DB.cards[id]; if (c) (c.k ? cr : li).push([c, d.cards[id]]); } cr.sort((a, b) => b[1] - a[1] || b[0].cap - a[0].cap); li.sort((a, b) => a[0].ty[0].localeCompare(b[0].ty[0]) || a[0].n.localeCompare(b[0].n)); return { cr, li, nc: cr.reduce((s, x) => s + x[1], 0), nl: li.reduce((s, x) => s + x[1], 0) }; },
   check(d) {
     const { cr, nc, nl, li } = this.split(d), e = [];
-    if (nc < 12) e.push(`A cripta tem ${nc} cartas; o mínimo é 12.`);
-    if (nl < 60 || nl > 90) e.push(`A biblioteca tem ${nl} cartas; precisa ter de 60 a 90.`);
+    if (nc < 12) e.push(`The crypt has ${nc} cards; the minimum is 12.`);
+    if (nl < 60 || nl > 90) e.push(`The library has ${nl} cards; it needs 60 to 90.`);
     const g = [...new Set(cr.map(([c]) => c.grp).filter(g => /\d/.test(g)).map(g => +g.replace(/\D/g, '')))].sort((a, b) => a - b);
-    if (g.length > 2 || (g.length === 2 && g[1] - g[0] > 1)) e.push(`Grupos ${g.join(', ')}: a cripta só aceita um grupo ou dois consecutivos.`);
-    const b = [...cr, ...li].filter(([c]) => c.ban).map(([c]) => c.n); if (b.length) e.push('Banidas em torneio: ' + b.join(', ') + '.');
+    if (g.length > 2 || (g.length === 2 && g[1] - g[0] > 1)) e.push(`Groups ${g.join(', ')}: the crypt allows only one group or two consecutive ones.`);
+    const b = [...cr, ...li].filter(([c]) => c.ban).map(([c]) => c.n); if (b.length) e.push('Banned in tournaments: ' + b.join(', ') + '.');
     return e;
   },
   playable(d) { const s = this.split(d); return s.nc >= 4 && s.nl >= 10; },

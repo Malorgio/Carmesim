@@ -25,14 +25,15 @@ jobs:
         with: { node-version: 22 }
       - run: node scripts/prepare.mjs
       - run: node tests/smoke.mjs
+      - run: node tests/rules.mjs
       - run: rustup target add ${{ matrix.target }}
       - run: npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
-      - name: Juntar arquivos
+      - name: Collect files
         shell: bash
         run: |
           mkdir out; B=src-tauri/target/${{ matrix.target }}/release
           cp $B/bundle/nsis/*.exe $B/bundle/msi/*.msi $B/bundle/dmg/*.dmg out/ 2>/dev/null || true
-          if [ -d $B/bundle/macos ]; then (cd $B/bundle/macos && ditto -c -k --keepParent *.app "$GITHUB_WORKSPACE/out/${{ matrix.name }}.app.zip"); else cp $B/antediluvian-tales.exe out/AntediluvianTales-portatil.exe; fi
+          if [ -d $B/bundle/macos ]; then (cd $B/bundle/macos && ditto -c -k --keepParent *.app "$GITHUB_WORKSPACE/out/${{ matrix.name }}.app.zip"); else cp $B/carmesim.exe out/Carmesim-portable.exe; fi
           ls -l out; test "$(ls out | wc -l)" -ge 2
       - uses: actions/upload-artifact@v4
         with: { name: '${{ matrix.name }}', path: out, if-no-files-found: error }

@@ -1,0 +1,258 @@
+{
+ "sources": {
+  "login": {
+   "url": "https://opengameart.org/sites/default/files/vampires_piano_6.mp3",
+   "sha256": "d4f8a4a39bc5557a199c6f39b8924a30cd270f8d4e3eb060d12a05246d892cbc",
+   "title": "Vampire's Piano",
+   "author": "TAD",
+   "page": "https://opengameart.org/content/vampires-piano",
+   "license": "CC0-1.0"
+  },
+  "game": {
+   "url": "https://opengameart.org/sites/default/files/dark_castle_-_part1.wav",
+   "sha256": "6cb350c5816e3d382bbf28ff3313f4138baa41f35081f976b42acf9a979ed442",
+   "title": "Dark Castle - Part I",
+   "author": "Umplix",
+   "page": "https://opengameart.org/content/dark-castle-part-i",
+   "license": "CC0-1.0"
+  },
+  "crit": {
+   "url": "https://opengameart.org/sites/default/files/Darkest%20Hour_0.mp3",
+   "sha256": "af0901dd86c7cf86fbfab1ae6994f551d645834aba8dc828e3aab70b4618ed77",
+   "title": "Darkest Hour",
+   "author": "Indieteur",
+   "page": "https://opengameart.org/content/darkest-hour",
+   "license": "CC0-1.0"
+  },
+  "amb": {
+   "url": "https://opengameart.org/sites/default/files/dungeon002_0.ogg",
+   "sha256": "18da6d6c4492d744f5ebde5bb128a636770df4197d2d4a0b5e8d65df6e27f57b",
+   "title": "Dungeon Ambience",
+   "author": "yd",
+   "page": "https://opengameart.org/content/dungeon-ambience",
+   "license": "CC0-1.0"
+  },
+  "abyss": {
+   "url": "https://opengameart.org/sites/default/files/abyss_0.ogg",
+   "sha256": "e46e662f04191963c4db9752d3d5d81199c59e61d0e7e7db2655ad39ea5e9cf6",
+   "title": "String and piano horror stings (abyss)",
+   "author": "congusbongus",
+   "page": "https://opengameart.org/content/string-and-piano-horror-stings",
+   "license": "CC0-1.0"
+  },
+  "heart": {
+   "url": "https://opengameart.org/sites/default/files/heartbeat_slow_0.wav",
+   "sha256": "ce5d2bbe4c9e2a8843fc76419070b9e88f71b2aa4ba7226a5f50a6b45d13be60",
+   "title": "Heartbeat sounds (slow)",
+   "author": "bart",
+   "page": "https://opengameart.org/content/heartbeat-sounds",
+   "license": "CC0-1.0"
+  },
+  "casino": {
+   "url": "https://opengameart.org/sites/default/files/kenney_casino-audio.zip",
+   "sha256": "f36250766ac5bc378c13708ddf12a23a8e54a3251f8d482c7536e51b5dbafa18",
+   "title": "54 Casino sound effects",
+   "author": "Kenney",
+   "page": "https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips",
+   "license": "CC0-1.0"
+  },
+  "rpg": {
+   "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "sha256": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231",
+   "title": "50 RPG sound effects",
+   "author": "Kenney",
+   "page": "https://opengameart.org/content/50-rpg-sound-effects",
+   "license": "CC0-1.0"
+  },
+  "sfx": {
+   "url": "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
+   "sha256": "a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706",
+   "title": "100 CC0 SFX",
+   "author": "rubberduck",
+   "page": "https://opengameart.org/content/100-cc0-sfx",
+   "license": "CC0-1.0"
+  }
+ },
+ "files": [
+  {
+   "file": "music-title.mp3",
+   "source": "login",
+   "use": "Opening and login music"
+  },
+  {
+   "file": "music-game.m4a",
+   "source": "game",
+   "use": "Match music"
+  },
+  {
+   "file": "music-critical.mp3",
+   "source": "crit",
+   "use": "Critical moment music"
+  },
+  {
+   "file": "ambience.m4a",
+   "source": "amb",
+   "use": "Table ambience"
+  },
+  {
+   "file": "defeat.wav",
+   "source": "abyss",
+   "use": "Defeat"
+  },
+  {
+   "file": "heart.wav",
+   "source": "heart",
+   "use": "Critical moment begins"
+  },
+  {
+   "file": "hover1.wav",
+   "source": "casino",
+   "member": "card-slide-3.ogg",
+   "use": "Card hover"
+  },
+  {
+   "file": "hover2.wav",
+   "source": "casino",
+   "member": "card-slide-5.ogg",
+   "use": "Card hover"
+  },
+  {
+   "file": "draw1.wav",
+   "source": "casino",
+   "member": "card-slide-1.ogg",
+   "use": "Draw"
+  },
+  {
+   "file": "draw2.wav",
+   "source": "casino",
+   "member": "card-slide-2.ogg",
+   "use": "Draw"
+  },
+  {
+   "file": "shuffle.wav",
+   "source": "casino",
+   "member": "card-shuffle.ogg",
+   "use": "Shuffle"
+  },
+  {
+   "file": "play1.wav",
+   "source": "casino",
+   "member": "card-place-1.ogg",
+   "use": "Play a card"
+  },
+  {
+   "file": "play2.wav",
+   "source": "casino",
+   "member": "card-place-2.ogg",
+   "use": "Play a card"
+  },
+  {
+   "file": "play3.wav",
+   "source": "casino",
+   "member": "card-place-3.ogg",
+   "use": "Play a card"
+  },
+  {
+   "file": "modifier.wav",
+   "source": "casino",
+   "member": "card-fan-1.ogg",
+   "use": "Action modifier"
+  },
+  {
+   "file": "lock.wav",
+   "source": "casino",
+   "member": "card-shove-2.ogg",
+   "use": "Lock"
+  },
+  {
+   "file": "unlock.wav",
+   "source": "casino",
+   "member": "card-slide-6.ogg",
+   "use": "Unlock"
+  },
+  {
+   "file": "reaction.wav",
+   "source": "rpg",
+   "member": "drawKnife1.ogg",
+   "use": "Reaction"
+  },
+  {
+   "file": "rescue.wav",
+   "source": "rpg",
+   "member": "doorOpen_1.ogg",
+   "use": "Rescue"
+  },
+  {
+   "file": "diablerie.wav",
+   "source": "rpg",
+   "member": "knifeSlice.ogg",
+   "use": "Diablerie"
+  },
+  {
+   "file": "phase.wav",
+   "source": "rpg",
+   "member": "metalClick.ogg",
+   "use": "Phase change"
+  },
+  {
+   "file": "open.wav",
+   "source": "rpg",
+   "member": "bookOpen.ogg",
+   "use": "Open a window"
+  },
+  {
+   "file": "close.wav",
+   "source": "rpg",
+   "member": "bookClose.ogg",
+   "use": "Close a window"
+  },
+  {
+   "file": "vote.wav",
+   "source": "rpg",
+   "member": "bookPlace1.ogg",
+   "use": "Vote"
+  },
+  {
+   "file": "blood1.wav",
+   "source": "sfx",
+   "member": "plop_01.ogg",
+   "use": "Blood"
+  },
+  {
+   "file": "blood2.wav",
+   "source": "sfx",
+   "member": "plop_02.ogg",
+   "use": "Blood"
+  },
+  {
+   "file": "wound.wav",
+   "source": "sfx",
+   "member": "hit_02.ogg",
+   "use": "Wound"
+  },
+  {
+   "file": "pool.wav",
+   "source": "sfx",
+   "member": "hit_03.ogg",
+   "use": "Pool loss"
+  },
+  {
+   "file": "torpor.wav",
+   "source": "sfx",
+   "member": "slam_02.ogg",
+   "use": "Torpor"
+  },
+  {
+   "file": "turn.wav",
+   "source": "sfx",
+   "member": "bell_01.ogg",
+   "use": "Turn change"
+  },
+  {
+   "file": "victory.wav",
+   "source": "sfx",
+   "member": "gong_01.ogg",
+   "use": "Victory"
+  }
+ ]
+}

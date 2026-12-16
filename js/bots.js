@@ -1,9 +1,9 @@
 // Bots: cada opção recebe uma nota; o nível decide quanto ruído entra na escolha.
-const LEVELS = [{ n: 'Neófito', noise: 5 }, { n: 'Ancilla', noise: 1.6 }, { n: 'Ancião', noise: .25 }];
+const LEVELS = [{ n: 'Neonate', noise: 5 }, { n: 'Ancilla', noise: 1.6 }, { n: 'Elder', noise: .25 }];
 const Bot = {
   pick(g, p, q) {
     const z = LEVELS[p.lvl].noise; let best = null, bs = -1e9;
-    for (const o of q.opts) { const s = (o.pass ? this.pass(g, p, q) : this.score(g, p, q, o)) + Math.random() * z * .6 + Math.random() * .05; if (s > bs) { bs = s; best = o; } }
+    for (const o of q.opts) { const s = (o.pass ? this.pass(g, p, q) : this.score(g, p, q, o)) + rnd() * z * .6 + rnd() * .05; if (s > bs) { bs = s; best = o; } }
     return best;
   },
   pass(g, p, q) { return q.q === 'strike' ? -9 : 0; },
@@ -58,7 +58,7 @@ const Bot = {
       case 'strike': return this.strikeVal(g, p, q, o);
       case 'addl': return this.power(g, q.s, q.C.range === 'long') * 1.1 - this.cost(g, o) - .4; case 'eor': if (!q.s.opp.lost) return 0; return q.s.opp.lost * 1.1 - .5;
       case 'prevent': { const k = e.prev > 50 ? q.n : e.prev ?? q.n; const ko = q.agg || q.n > q.m.blood; return (q.agg ? (k >= q.n ? 9 : .5) : Math.min(k, q.n) * .9 + (ko && q.n - k <= q.m.blood ? 5 : 0)) - this.cost(g, o); } case 'x': return -Math.abs(q.n - 1 - o.n);
-      case 'press': { const s = q.s, w = this.power(g, s) - this.power(g, { ...s.opp, hid: 1 }) + (s.m.blood - s.opp.m.blood) * .4, going = /continuar\. /.test(q.t); return (going ? -w : w) - .9 - this.cost(g, o); }
+      case 'press': { const s = q.s, w = this.power(g, s) - this.power(g, { ...s.opp, hid: 1 }) + (s.m.blood - s.opp.m.blood) * .4, going = /about to continue/.test(q.t); return (going ? -w : w) - .9 - this.cost(g, o); }
       case 'influence': return this.infVal(g, p, o, prey);
     }
     return 0;
