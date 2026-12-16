@@ -56,12 +56,15 @@ const Motion = {
   },
   // Torpor: the vampire cools down and ash rises.
   torpor(el) { if (!el || !this.on()) return; const r = el.getBoundingClientRect(); this.run(el.querySelector('.face') || el, [{ filter: 'none' }, { filter: 'grayscale(1) brightness(1.5)', offset: .25 }, { filter: 'grayscale(1) brightness(.55)' }], 1100, 'ease-in-out'); if (Px.can()) Px.burst('ash', r.left + r.width / 2, r.top + r.height * .6, 20, { w: r.width, h: r.height * .7 }); },
-  // Selo da Disciplina: monocromático no nível inferior; halo dourado-carmesim no superior.
-  seal(el, d, sup) {
-    const [x, y] = this.mid(el), e = this.spawn('seal' + (sup ? ' sup' : ''), x, y, `<i class="halo"></i><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55"/><circle cx="60" cy="60" r="44"/><path d="M60 5 108 88H12ZM60 115 12 32h96Z"/></svg>${Table.disc(d, sup)}`);
-    e.style.setProperty('--dc', DCOL[d] || '#c3b6a6'); this.run(e, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.7) rotate(-14deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .25 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.02) rotate(4deg)', offset: .65 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.16) rotate(8deg)' }], sup ? 820 : 640, 'ease-out').finished.then(() => e.remove(), () => e.remove());
+  // Sect ankh over the minion that uses a Discipline, with the Discipline symbol under it. Superior level: larger, with a halo.
+  seal(el, d, sup, sect) {
+    const [x, y] = this.mid(el), e = this.spawn('seal' + (sup ? ' sup' : ''), x, y, `<i class="halo"></i>${ankh(sect)}${Table.disc(d, sup)}`);
+    e.style.setProperty('--dc', DCOL[d] || '#c3b6a6'); const t = 'translate(-50%,-50%) '; this.run(e, [{ opacity: 0, transform: t + 'scale(.8)' }, { opacity: 1, transform: t + 'scale(1)', offset: .2 }, { opacity: 1, transform: t + 'scale(1.02)', offset: .75 }, { opacity: 0, transform: t + 'scale(1.1)' }], sup ? 1150 : 950, 'ease-out').finished.then(() => e.remove(), () => e.remove());
   }
 };
+// Official Vampire 5th Edition symbols (Paradox, World of Darkness community assets), in assets/sect.
+// Independent, Laibon and minions with no sect take the Vampire ankh.
+const ankh = s => `<i class="ankh"><i class="${/^(camarilla|sabbat|anarch)$/.test(s) ? s : 'vampire'}"></i></i>`;
 const DCOL = { ani: '#b98a52', aus: '#8fb0d8', cel: '#d8c25a', dom: '#b48ad0', for: '#b9b3a6', obf: '#93a6ad', pot: '#e0713f', pre: '#e58aa8', pro: '#7fbf72', tha: '#e2545c', obl: '#9a8fd0', dem: '#c4d06a', qui: '#c9694f', ser: '#6fc0a0', vic: '#d58f8a', chi: '#d79be0', obt: '#8c86b8', nec: '#8fb7a6' };
 
 // Ganchos de som. Sem arquivos carregados, nada acontece: registre com Sound.on('vitae', fn) ou ouça 'at:sound' na janela.

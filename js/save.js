@@ -1,6 +1,6 @@
 // Autosave. A match is its seed, its decks and the choices you made: replaying them rebuilds the exact table.
 // The engine stays the only source of truth, and a save that no longer fits is discarded instead of loaded.
-const SAVEV = 2;
+const SAVEV = 3;
 const ADJ = {
   pool(g, i, n) { const p = g.ps[i]; p.pool = Math.max(0, p.pool + n); g.log(`Manual change: ${p.name} is at ${p.pool} pool.`, 'warn'); },
   blood(g, u, n) { const m = g.find(u); if (m) m.blood = Math.max(0, m.blood + n); }, lock(g, u) { const m = g.find(u); if (m) m.locked = !m.locked; }, torpor(g, u) { const m = g.find(u); if (m) m.torpor ? m.torpor = false : g.torpor(m); }, burn(g, u) { const m = g.find(u); if (m) g.burnMin(m); }

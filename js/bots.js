@@ -94,8 +94,10 @@ const Bot = {
     const f = this.fight(g, b, a.m); let v = t + f * .6 - (gap > 0 ? .8 : 0) - (g.cur !== g.prev(p) && a.k !== 'polit' ? .5 : 0); if (a.k === 'bleed' && a.tp === p && a.bleed() >= p.pool) v += 20; if (a.k === 'leave') v += 1.5;
     return v - 1 - (o.k === 'play' ? .9 + this.cost(g, o) * .5 : 0);
   },
+  // How much p wants the referendum to pass (negative: to fail)
+  refVal(g, p, V) { let v; if (V.t.fx) v = V.t.fx.bad ? (V.t.fx.bad === p ? -20 : V.t.fx.bad === g.next(p) ? 6 : 3) : V.t.fx.own === p ? 6 : -4; else v = this.polVal(g, p, V.t.d); return V.p === p && !V.hunt ? Math.max(v, 3) : v; },
   voteVal(g, p, q, o) {
-    const V = q.V; let v; if (V.t.fx) v = V.t.fx.bad ? (V.t.fx.bad === p ? -20 : V.t.fx.bad === g.next(p) ? 6 : 3) : V.t.fx.own === p ? 6 : -4; else v = this.polVal(g, p, V.t.d); if (V.p === p && !V.hunt) v = Math.max(v, 3);
+    const V = q.V, v = this.refVal(g, p, V);
     const good = v > 0 ? 1 : -1; if (o.s !== good) return -9; const diff = V.f - V.c, win = good > 0 ? diff > 0 : diff <= 0; if (o.k === 'for') return 3; const c = o.k === 'edge' ? 1.6 : o.k === 'burn' ? 1.2 : this.cost(g, o); if (win && Math.abs(diff) > 3) return -1; if (Math.abs(v) < 1.5) return -1; return (win ? .7 : Math.abs(v)) - c;
   },
   strikeVal(g, p, q, o) {

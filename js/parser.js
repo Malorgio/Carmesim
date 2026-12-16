@@ -350,7 +350,7 @@ function parseCard(c) {
   if (c.modes) return c.modes;
   const kinds = c.ty.map(t => KIND[t] || 'W'), lines = c.x.split('\n').map(s => s.trim()).filter(Boolean), out = []; let pre = [], left = 0, total = 0;
   if (c.k) {
-    const cut = c.x.indexOf('[MERGED]'), mt = cut < 0 ? '' : c.x.slice(cut + 8); let x = cut < 0 ? c.x : c.x.slice(0, cut), mleft = 0; const h = x.match(/^\s*([^:.]*?)(?::|\.(?=\s|$))/), e = {}; c.sect = 'independent'; c.city = '';
+    const cut = c.x.indexOf('[MERGED]'), mt = cut < 0 ? '' : c.x.slice(cut + 8); let x = (cut < 0 ? c.x : c.x.slice(0, cut)).replace(/Washington, D\.C\./g, 'Washington DC'), mleft = 0; const h = x.match(/^\s*([^:.]*?)(?::|\.(?=\s|$))/), e = {}; c.sect = 'independent'; c.city = '';
     if (h && /camarilla|sabbat|independent|anarch|laibon/i.test(h[1])) { c.sect = h[1].match(/camarilla|sabbat|independent|anarch|laibon/i)[0].toLowerCase(); c.city = (h[1].match(/ of (?:the )?(.+)$/) || [])[1] || ''; x = x.slice(h[0].length); }
     const own = norm(c.n).split(' '); if (/\bscarce\b/i.test(x)) e.scarce = 1; if (/cannot commit diablerie/i.test(x)) e.noDiab = 1; if (/non-unique/i.test(x)) e.nonU = 1;
     x = x.replace(/scarce\.|[^.]*cannot commit diablerie\.|[^.]*has \d votes? \(titled\)\./ig, '');

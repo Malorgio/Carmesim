@@ -1,5 +1,5 @@
 // Render layers behind and above the HTML table. Cards and text stay in HTML, so they remain sharp and accessible.
-//   #gl  (behind): velvet, ebony and brass under a warm candle and a cold moon, plus the blood inside each medallion.
+//   #gl  (behind): a table of basalt and dull steel, lit softly from above, plus the blood inside each medallion.
 //   #px  (above): blood, sparks, ash and dust, instanced, at most Px.MAX at once; hidden when nothing is alive.
 // No WebGL2, "Simple" graphics or a lost context: <html> loses the "gl" class and the CSS table takes over.
 const GLX = {
@@ -20,7 +20,7 @@ uniform vec2 R;uniform vec4 B;out vec2 u;void main(){vec2 c=vec2(gl_VertexID&1,g
 GLX.bake = `#version 300 es
 precision highp float;uniform int K;uniform float Z;out vec4 o;${GLX.noise}
 float H(vec2 u,out float t){if(K==0){float crush=fbm(u,vec2(5,4),5),nap=vn(u*vec2(150,60),vec2(150,60))*.6+vn(u*vec2(340,340),vec2(340))*.4;
-vec2 q=u*vec2(7,4);float g=cos(6.2832*q.x)+cos(6.2832*q.y)+.35*cos(12.566*(q.x+q.y))+.35*cos(12.566*(q.x-q.y)),mo=smoothstep(.75,.9,g)-smoothstep(1.5,1.65,g)*.7+.6*(1.-smoothstep(.04,.14,abs(g+.35)));t=clamp(.18+crush*.8+(nap-.5)*.34+mo*.085,0.,1.);return crush*.42+nap*.035;}
+vec2 q=u*vec2(7,4);float g=cos(6.2832*q.x)+cos(6.2832*q.y)+.35*cos(12.566*(q.x+q.y))+.35*cos(12.566*(q.x-q.y)),mo=smoothstep(.75,.9,g)-smoothstep(1.5,1.65,g)*.7+.6*(1.-smoothstep(.04,.14,abs(g+.35)));t=clamp(.18+crush*.8+(nap-.5)*.34+mo*.022,0.,1.);return crush*.42+nap*.035;}
 float w=fbm(u,vec2(2,9),5),ring=.5+.5*sin((u.y*14.+w*5.)*6.2832),pore=smoothstep(.62,.9,vn(u*vec2(14,300),vec2(14,300)));t=clamp(ring*.35+w*.65-pore*.35,0.,1.);return w*.12+ring*.012-pore*.03;}
 void main(){vec2 u=gl_FragCoord.xy/Z;float e=1./Z,t,x;float h=H(u,t),hx=H(u+vec2(e,0),x),hy=H(u+vec2(0,e),x);vec2 n=clamp(vec2(h-hx,h-hy)*Z*(K==0?.085:.11),-1.,1.);o=vec4(n*.5+.5,t,h);}`;
 GLX.table = `#version 300 es
@@ -30,16 +30,16 @@ float box(vec2 p,vec2 c,vec2 b,float r){vec2 q=abs(p-c)-b+r;return length(max(q,
 void main(){vec2 s=vec2(gl_FragCoord.x,S*R.y-gl_FragCoord.y)/S,p=pl(s);float top=-R.y*P*.8;
 vec2 a=vec2(M,top+M*1.5),b=vec2(R.x-M,R.y+90.);float d=box(p,(a+b)*.5,(b-a)*.5,M>12.?64.:34.);
 float far=length((s-O.xy)/vec2(R.x*.36,R.y*.34)),blur=F*smoothstep(.7,1.9,far)*3.2;
-vec3 N,al,f0;float r,sh=0.;float bw=M>12.?5.:3.5;
-if(d<-bw){vec4 m=texture(V0,p/620.,blur);N=vec3((m.xy*2.-1.)*1.15,1);al=lin(vec3(.27,.040,.070))*(.18+1.5*m.z*m.z);r=.9;f0=vec3(.02);sh=.25+.75*m.z;float lip=smoothstep(-bw-26.,-bw,d);al*=1.-.72*lip;sh*=1.-.8*lip;}
-else if(d<bw){float q=d/bw;vec2 g=vec2(dFdx(d),-dFdy(d));g=normalize(g+1e-5);vec4 m=texture(W0,p/300.);N=vec3(g*q*1.1+(m.xy*2.-1.)*.35,1);al=vec3(0);f0=lin(vec3(.80,.62,.36))*(.62+.5*m.z);r=.30+.28*(1.-m.z);}
-else{vec4 m=texture(W0,p.yx/vec2(540.),blur);if(abs(p.x-.5*R.x)<.5*R.x-M-20.)m=texture(W0,p/540.,blur);N=vec3((m.yx*2.-1.)*.8,1);al=lin(vec3(.20,.115,.085))*(.2+1.35*m.z);r=.42+.25*(1.-m.z);f0=vec3(.04);al*=smoothstep(bw-1.,bw+12.,d)*.75+.25;}
+vec3 N,al,f0;float r,sh=0.;float bw=2.;
+if(d<-bw){vec4 m=texture(V0,p/620.,blur);N=vec3((m.xy*2.-1.)*1.15,1);al=lin(vec3(.135,.128,.142))*(.18+1.5*m.z*m.z);r=.9;f0=vec3(.02);sh=.25+.75*m.z;float lip=smoothstep(-bw-26.,-bw,d);al*=1.-.72*lip;sh*=1.-.8*lip;}
+else if(d<bw){float q=d/bw;vec2 g=vec2(dFdx(d),-dFdy(d));g=normalize(g+1e-5);vec4 m=texture(W0,p/300.);N=vec3(g*q*1.1+(m.xy*2.-1.)*.35,1);al=vec3(0);f0=lin(vec3(.40,.41,.43))*(.5+.5*m.z);r=.42+.28*(1.-m.z);}
+else{vec4 m=texture(W0,p.yx/vec2(540.),blur);if(abs(p.x-.5*R.x)<.5*R.x-M-20.)m=texture(W0,p/540.,blur);N=vec3((m.yx*2.-1.)*.8,1);al=lin(vec3(.105,.108,.118))*(.2+1.35*m.z);r=.42+.25*(1.-m.z);f0=vec3(.04);al*=smoothstep(bw-1.,bw+12.,d)*.75+.25;}
 N=normalize(N);vec3 Vw=normalize(vec3((.5*R.x-p.x)/R.x*.7,(R.y*1.05-p.y)/R.y*.75,1.1));
 vec3 c=al*vec3(.17,.14,.15);vec2 cp=pl(C.xy);
-vec3 Lp[3]=vec3[3](vec3(cp-p,C.z),vec3(R.x*.72-p.x,top-160.-p.y,620.),vec3(pl(A.xy)-p,130.));
-vec3 Lc[3]=vec3[3](vec3(1.,.62,.34)*C.w*7.,vec3(.34,.50,.80)*1.5,vec3(1.,.05,.07)*A.z*9.);float Lr[3]=float[3](R.y*.36,R.y*.9,150.);
+vec3 Lp[3]=vec3[3](vec3(cp-p,C.z),vec3(R.x*.5-p.x,top-160.-p.y,620.),vec3(pl(A.xy)-p,130.));
+vec3 Lc[3]=vec3[3](vec3(.92,.86,.82)*C.w*5.2,vec3(.46,.55,.68)*2.3,vec3(1.,.05,.07)*A.z*9.);float Lr[3]=float[3](R.y*.36,R.y*.9,150.);
 for(int i=0;i<3;i++){float q=length(Lp[i]);vec3 L=Lp[i]/q;float at=1./(1.+pow(q/Lr[i],2.6)),nl=max(dot(N,L),0.);vec3 E=Lc[i]*at;vec3 Fz=fres(f0,Vw,L);
-c+=E*nl*(al/PI*(1.-Fz)+Fz*ggx(N,Vw,L,r));if(sh>0.){float nh=max(dot(N,normalize(Vw+L)),0.),sn=sqrt(max(1.-nh*nh,0.));c+=E*nl*lin(vec3(.46,.085,.14))*sh*pow(sn,1.7)*.11;}}
+c+=E*nl*(al/PI*(1.-Fz)+Fz*ggx(N,Vw,L,r));if(sh>0.){float nh=max(dot(N,normalize(Vw+L)),0.),sn=sqrt(max(1.-nh*nh,0.));c+=E*nl*lin(vec3(.20,.17,.19))*sh*pow(sn,1.7)*.11;}}
 if(d>-bw&&d<bw){float g=exp(-pow((s.x/R.x-U*1.3+.15)*9.,2.))*step(.001,U)*step(U,.999);c+=f0*(.05+g*1.6);}
 c*=mix(1.,mix(1.12,.42,smoothstep(.55,1.7,far)),F);vec2 v=s/R-.5;c*=1.-.54*smoothstep(.22,.74,length(v*vec2(1.,1.05)));
 o=vec4(tone(c*1.25)+(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5)/190.,1);}`;
@@ -49,14 +49,14 @@ precision highp float;in vec2 u;uniform float T,S;uniform vec4 C,G,B;uniform vec
 void main(){float r=length(u),px=1.6/(B.z*S);vec3 Lp=vec3((C.xy-B.xy)/B.zw,C.z/B.z);vec3 L=normalize(Lp),Mo=normalize(vec3(.35,-1.,.9)),V=vec3(0,0,1);float ci=C.w*(1.15/(1.+dot(Lp.xy,Lp.xy)/420.));
 vec3 c=vec3(0);float al=0.;vec2 so=u-normalize(-Lp.xy+vec2(0,.001))*.10-vec2(0,.05);al=.75*smoothstep(1.5,.98,length(so));
 if(r<1.17+px){float ring=smoothstep(1.17+px,1.17-px,r);vec3 m;
-if(r>1.){float t=clamp((r-1.085)/.085,-1.,1.),an=atan(u.y,u.x),k=sin(an*64.)*.28*smoothstep(.9,.2,abs(t));vec2 ra=u/r,ta=vec2(-ra.y,ra.x);vec3 N=normalize(vec3(ra*t*1.1+ta*k,sqrt(max(1.-t*t,.05))));vec3 f0=lin(vec3(.80,.62,.37))*(.75+.35*vn(u*9.+G.w*7.,vec2(99)));float ro=.33;
-m=f0*(.06+.10*smoothstep(.2,-.9,N.y))+fres(f0,V,L)*ggx(N,V,L,ro)*max(dot(N,L),0.)*vec3(1.,.66,.36)*ci*3.4+f0*ggx(N,V,Mo,ro)*max(dot(N,Mo),0.)*vec3(.4,.55,.85)*1.1;m*=.35+.65*smoothstep(1.,1.03,r);}
+if(r>1.){float t=clamp((r-1.085)/.085,-1.,1.),an=atan(u.y,u.x),k=sin(an*64.)*.05*smoothstep(.9,.2,abs(t));vec2 ra=u/r,ta=vec2(-ra.y,ra.x);vec3 N=normalize(vec3(ra*t*1.1+ta*k,sqrt(max(1.-t*t,.05))));vec3 f0=lin(vec3(.46,.47,.49))*(.75+.35*vn(u*9.+G.w*7.,vec2(99)));float ro=.33;
+m=f0*(.06+.10*smoothstep(.2,-.9,N.y))+fres(f0,V,L)*ggx(N,V,L,ro)*max(dot(N,L),0.)*vec3(.9,.88,.86)*ci*2.6+f0*ggx(N,V,Mo,ro)*max(dot(N,Mo),0.)*vec3(.4,.55,.85)*1.1;m*=.35+.65*smoothstep(1.,1.03,r);}
 else{float z=sqrt(max(1.-r*r,0.));vec3 N=vec3(u,z);vec2 q=u*(1.-.16*z);float x=q.x,w=(1.-x*x),sl=1.-2.*G.x+G.y*x+w*(.030*sin(x*4.+T*1.25+G.w*9.)+.018*sin(x*9.-T*1.9+G.w*4.))*(1.+abs(G.z)*5.),hh=.17*sqrt(max(w,0.))*smoothstep(0.,.12,G.x),de=q.y-sl;
 float film=fbm(vec2(u.x*.55+.5,u.y*.10-T*.004+G.w*.3),vec2(9),3);m=vec3(.020,.008,.010)+lin(vec3(.36,.04,.07))*smoothstep(.45,.75,film)*.35*z;
-if(G.x>.01){if(de>-hh&&de<=0.){float f=-de/hh;m=lin(vec3(.50,.05,.085))*(.35+.4*ci)+vec3(1.,.6,.5)*pow(max(1.-abs(x-L.x*.55)*1.8,0.),5.)*.20*ci*smoothstep(1.,.3,f)*smoothstep(0.,.3,f);}
+if(G.x>.01){if(de>-hh&&de<=0.){float f=-de/hh;m=lin(vec3(.42,.06,.09))*(.35+.4*ci)+vec3(1.,.6,.5)*pow(max(1.-abs(x-L.x*.55)*1.8,0.),5.)*.20*ci*smoothstep(1.,.3,f)*smoothstep(0.,.3,f);}
 else if(de>0.){float sw=fbm(q*.22+vec2(T*.006,-T*.004)+G.w,vec2(9),3),th=z*1.3+.15;vec3 ab=exp(-vec3(1.55,6.5,5.4)*(th*.62+de*.75));vec3 gl=vec3(.74,.22,.20)*(.12+1.15*sw*sw);m=gl*ab*(.75+.75*ci*max(.35+.65*dot(normalize(vec3(u.xy,.5)),-vec3(L.xy,-.2)),0.));m+=lin(vec3(.72,.14,.16))*exp(-de*30.)*(.3+.35*ci);
 for(int i=0;i<4;i++){float s=float(i)*1.7+G.w*5.,c2=fract(T*(.055+.013*float(i))+s*.37),y=mix(.92,sl+.03,c2);vec2 bp=vec2(sin(s*4.1)*.5+sin(T*.9+s)*.03,y);float bd=length(q-bp)/(.022+.018*fract(s*3.3));m+=lin(vec3(.75,.25,.25))*smoothstep(1.,.75,bd)*smoothstep(.35,1.,bd)*.55*step(abs(bp.x),sqrt(max(1.-y*y,0.))-.1);}}}
-m+=vec3(1.,.12,.10)*E.x*(.5*z+.1);float fr=pow(1.-z,3.);m=m*(1.-fr*.75)+vec3(.30,.40,.58)*fr*smoothstep(.3,-1.,u.y)*.26+vec3(1.,.55,.3)*fr*max(dot(u,normalize(L.xy+1e-4)),0.)*.35*ci;
+m+=vec3(1.,.12,.10)*E.x*(.5*z+.1);float fr=pow(1.-z,3.);m=m*(1.-fr*.75)+vec3(.30,.40,.58)*fr*smoothstep(.3,-1.,u.y)*.26+vec3(.7,.62,.6)*fr*max(dot(u,normalize(L.xy+1e-4)),0.)*.35*ci;
 vec3 Ng=normalize(vec3(u*.92,z+.12));m+=vec3(1.,.83,.66)*ggx(Ng,V,normalize(vec3(L.xy*.3+vec2(-.45,-.85),.34)),.16)*.026*ci+vec3(.7,.83,1.)*ggx(Ng,V,normalize(vec3(.8,-.8,.3)),.16)*.014;m*=smoothstep(1.,.93,r)*.75+.25;}
 m*=E.y;c=mix(c,tone(m*1.3),ring);al=mix(al,1.,ring);c*=ring;}
 o=vec4(c*1.,al);}`;
@@ -65,8 +65,8 @@ layout(location=0) in vec4 a;layout(location=1) in vec4 b;uniform vec2 R;out vec
 GLX.pf = `#version 300 es
 precision highp float;in vec2 u;flat in vec4 k;out vec4 o;void main(){float r=length(u);if(r>1.)discard;float e=smoothstep(1.,.72,r);vec3 c;float a=k.z*e;
 if(k.y<.5){float z=sqrt(1.-r*r);c=mix(vec3(.16,.005,.02),vec3(.62,.05,.09),z)*(.6+.4*z);c+=vec3(1.,.75,.68)*pow(max(dot(vec3(u,z),normalize(vec3(-.45,-.6,.75))),0.),26.)*.85;}
-else if(k.y<1.5){float g=exp(-r*r*5.);c=mix(vec3(1.,.45,.12),vec3(1.,.95,.75),g);a=k.z*g;o=vec4(c*a,a*.25);return;}
-else if(k.y<2.5){c=vec3(.52,.50,.50)*(.7+.3*k.w);a*=.8;}else{c=vec3(.82,.70,.52);a=k.z*exp(-r*r*3.)*.55;}o=vec4(c*a,a);}`;
+else if(k.y<1.5){float g=exp(-r*r*5.);c=mix(vec3(.55,.66,.80),vec3(.96,.97,1.),g);a=k.z*g;o=vec4(c*a,a*.25);return;}
+else if(k.y<2.5){c=vec3(.52,.50,.50)*(.7+.3*k.w);a*=.8;}else{c=vec3(.70,.70,.71);a=k.z*exp(-r*r*3.)*.55;}o=vec4(c*a,a);}`;
 
 const Stage = {
   ok: false, q: 1, gems: [], st: new Map(), cand: { x: 0, y: 0, tx: 0, ty: 0, i: 1 }, foc: 0, atk: [0, 0, 0], pu: 1, t: 0, last: 0, slow: 0, fast: 0, n: 0, ms: 0,
@@ -89,7 +89,7 @@ const Stage = {
   sync() {
     const m = $('.mesa') || $('#app>main'); if (!m || !this.want()) { if (this.ok && !this.want()) this.off(); else if (this.c) this.c.style.display = 'none'; this.on = false; return; } if (!this.init()) return; this.c.style.display = 'block'; this.on = true;
     const W = innerWidth, H = innerHeight, gate = !m.classList.contains('mesa') || m.classList.contains('gate'); this.gems = gate ? [] : [...m.querySelectorAll('.gem')];
-    const cur = (!gate && G && Table.med(G.cur?.i)) || null, r = cur?.getBoundingClientRect(), c = this.cand, bx = W * (gate ? .22 : .34), by = H * (gate ? .30 : .42); c.tx = r ? bx + (r.left + r.width / 2 - bx) * .62 : bx; c.ty = r ? by + (r.top + r.height / 2 - by) * .62 : by; if (!c.x) { c.x = c.tx; c.y = c.ty; }
+    const cur = (!gate && G && Table.med(G.cur?.i)) || null, r = cur?.getBoundingClientRect(), c = this.cand, bx = W * .5, by = H * (gate ? .30 : .42); c.tx = r ? bx + (r.left + r.width / 2 - bx) * .62 : bx; c.ty = r ? by + (r.top + r.height / 2 - by) * .62 : by; if (!c.x) { c.x = c.tx; c.y = c.ty; }
     const sx = Math.round((W / 2 - c.tx) / W * 14), sy = Math.round(5 + (H / 2 - c.ty) / H * 8), k = sx + ',' + sy; if (k !== this.sh) { this.sh = k; document.documentElement.style.setProperty('--shx', sx + 'px'); document.documentElement.style.setProperty('--shy', sy + 'px'); }
     this.focT = !gate && m.classList.contains('focus') && W > 820 ? 1 : 0; const f = $('.arc')?.getBoundingClientRect(); this.fo = f ? [f.left + f.width / 2, f.top + f.height / 2] : this.fo || [W / 2, H / 2];
     const at = gate ? null : Table.atk, t = at ? (at.m && Table.slot(at.m.u) || Table.med(at.p.i))?.getBoundingClientRect() : null; if (t) { this.atk[0] = t.left + t.width / 2; this.atk[1] = t.top + t.height / 2; } this.atkT = t ? 1 : 0;

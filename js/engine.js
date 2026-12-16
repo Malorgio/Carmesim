@@ -29,14 +29,14 @@ class Game {
   crypt1(p) { if (!p.crypt.length) return false; const h = p.crypt.pop(); p.unc.push({ u: h.u, c: h.c, blood: 0 }); return true; }
   hmax(p) { let n = 7; for (const x of [...p.perms, ...p.ready.filter(m => !m.torpor)]) n += (x.e.b?.hand || 0) + (x.e.sc?.hand?.(this, x, p) || 0); for (const x of p.perms) if (x.e.capuchin) n += x.n; for (const x of this.scs('handAll')) n += x.e.sc.handAll(this, x, p) || 0; return n + (p.handP || 0) + (p.tmpHand || 0) + p.handX; }
   async refill(p) {
-    if (p.out) return; const mx = Math.max(0, this.hmax(p) - p.debt.length - p.perms.filter(x => x.e.nrp).length);
+    if (p.out || (this.a?.p === p && this.a.m.e.noDraw && !this.a.m.gone)) return; const mx = Math.max(0, this.hmax(p) - p.debt.length - p.perms.filter(x => x.e.nrp).length);
     while (p.hand.length < mx && p.lib.length) this.draw1(p);
     while (p.hand.length > this.hmax(p)) this.toAsh(p, await this.pickDisc(p, 'Over hand size: discard a card'), true);
   }
   async pickDisc(p, t, f = () => true) { const l = p.hand.filter(f); return l.length ? (await this.ask(p, { q: 'discard', t, opts: l.map(h => ({ k: 'disc', h, ref: h.u, label: h.c.n })) })).h : null; }
   // Escolha genérica dos roteiros de carta: v dá a nota do bot.
   async choose(p, t, list, { v = () => 1, label = x => this.lab(x), none } = {}) { if (!list.length) return null; const o = await this.ask(p, { q: 'sc', t, opts: [...list.map(x => ({ k: 'sc', it: x, ref: x?.u, label: label(x), v: v(x) })), ...(none ? [PASS(none)] : [])] }); return o.pass ? null : o.it; }
-  lab(t) { return t.c ? t.c.n + (t.blood !== undefined && t.c.k ? ` (${t.blood}/${t.c.cap})` : '') + (t.p && t.e?.isLoc ? ` (${t.p.name})` : '') : t.name ?? String(t); }
+  lab(t) { return t.c ? t.c.n + (t.blood !== undefined && t.c.k ? ` (${t.blood}/${this.cap(t)})` : '') + (t.p && t.e?.isLoc ? ` (${t.p.name})` : '') : t.name ?? String(t); }
   *scs(k) { for (const q of this.ps) if (!q.out) { for (const x of [...q.perms]) if (x.e.sc?.[k]) yield x; for (const m of [...q.ready]) { if (!m.torpor && m.e.sc?.[k]) yield m; for (const a of [...m.att]) if (a.e.sc?.[k]) yield a; } } }
   sum(p, k) { let n = 0; for (const x of [...p.perms, ...this.ready(p)]) n += x.e.b?.[k] || 0; return n; }
   toAsh(p, h, disc) { p.hand = p.hand.filter(x => x !== h); p.ash.push(h); if (disc) p.stats.disc[h.c.id] = (p.stats.disc[h.c.id] || 0) + 1; }
@@ -63,7 +63,7 @@ class Game {
   end1() { const a = this.alive(); if (a.length <= 1) { if (a[0]) { a[0].vp++; this.log(`${a[0].name} is the last Methuselah standing: +1 VP.`, 'big'); } this.over = true; throw new GameOver(); } }
   // ---------- leitura de servos
   ok(m) { return m && !m.gone && !m.torpor; }
-  lv(m, d) { let n = 0; for (const x of m.c.d || []) if (x.toLowerCase() === d) n = Math.max(n, x === x.toUpperCase() ? 2 : 1); for (const a of m.att) { if (a.e.disc === d || a.d2 === d) n++; if (a.e.sup === d) n = 2; } return Math.min(2, n); }
+  lv(m, d) { let n = m.e.allB && DISC[d] ? 1 : 0; for (const x of m.c.d || []) if (x.toLowerCase() === d) n = Math.max(n, x === x.toUpperCase() ? 2 : 1); for (const a of m.att) { if (a.e.disc === d || a.d2 === d) n += m.e.discS && a.e.disc === d ? 2 : 1; if (a.e.sup === d) n = 2; } return Math.min(2, n); }
   st(m, k) {
     let n = (m.e.b?.[k] || 0) + (m.tmp?.[k] || 0); const A = this.a;
     const foe = this.cb?.S?.find(s => s.m === m)?.opp?.m; for (const a of m.att) { if (this.mute(a, foe)) continue; n += a.e.b?.[k] || 0; if (a.e.sc?.self) n += a.e.sc.self(this, a, m, k, A) || 0; } if (m.e.sc?.self) n += m.e.sc.self(this, m, m, k, A) || 0;
@@ -82,9 +82,9 @@ class Game {
   isClan(m, c) { if (!c) return true; c = c.toLowerCase().replace(/^(ready|titled camarilla) /, s => /titled/.test(s) ? 'titled ' : '').trim(); if (/^(minion|acting vampire)$/.test(c)) return true; if (/^vampire/.test(c)) return !m.ally; if (/titled/.test(c)) return !!this.title(m); if (VOTES[c]) return this.title(m) === c; if (['camarilla', 'sabbat', 'anarch', 'independent'].includes(c.replace(' vampire', ''))) return m.sect === c.replace(' vampire', ''); const sc = c.match(/^(camarilla|sabbat|anarch|independent) (.+)$/); if (sc) return m.sect === sc[1] && norm(m.c.clan) === norm(sc[2]); return norm(m.c.clan) === norm(c); }
   sees(m, r) { // requisitos do modo para o servo
     const e = r.e;
-    if (m.ally && r.req.length) return false;
+    if (m.ally && r.req.length && !(m.e.playD && r.req.every(([d, l]) => m.e.playD.includes(d) && l === 1))) return false; if (m.ally && r.req.length) return !e.rt && !e.rs && !(e.rc && !(m.e.asCap >= e.rc)) && !e.rinf && !e.rbh && !e.rns;
     if (r.req.length && !(r.alt ? r.req.some(([d, l]) => this.lv(m, d) >= l) : r.req.every(([d, l]) => this.lv(m, d) >= l))) return false;
-    if (e.rt && !(e.rt[0] === 'titled' ? this.title(m) : e.rt.includes(this.title(m)) || e.rt.includes(m.e.asT))) return false;
+    if (e.rt && !(e.rt[0] === 'titled' ? this.title(m) : e.rt.includes(this.title(m)) || e.rt.includes(m.e.asT) || (m.e.asTX && r.k === 'A' && e.rt.some(t => m.e.asTX.includes(t))))) return false;
     if (e.rc && (m.ally || this.cap(m) < e.rc)) return false; if (e.rinf && !m.inf) return false; if (e.rns && (m.ally || /\bsterile\b/i.test(m.c.x))) return false; if (e.rbh && !/black hand/i.test(m.c.x)) return false;
     return !(e.rs && !m.e.asAny && !e.rs.split('|').includes(m.sect));
   }
@@ -92,17 +92,25 @@ class Game {
   cost(c, m, e) {
     let b = 0, q = 0; if (c.cost && !isNaN(+c.cost[1]) && +c.cost[1] > 0) { if (c.cost[0] === 'B') b = +c.cost[1]; if (c.cost[0] === 'P') q = +c.cost[1]; }
     if (c.ty.includes('Combat') && m && !m.ally && this.cb?.S.find(s => s.m === m)?.opp.m.e.ccTax) b++;
-    if (m?.att) { for (const d of [...this.srcs(m).flatMap(s => s.e.dc || []), ...(m.ctrl ? [...this.ready(m.ctrl), ...m.ctrl.perms].flatMap(x => x.e.dcA || []) : []), ...this.ps.flatMap(q => q.perms).flatMap(x => x.e.dcAll || [])]) if (d.f(c, this, m) && !(d.once && m.dcT === this.turnNo)) { if (d.plus) b += d.plus; else if (b) b = Math.max(0, b - d.n); else if (q && !d.bo) q = Math.max(0, q - d.n); } if (e?.bounce) for (const z of this.ps) for (const x of z.perms) if (x.e.narrow) b++; }
+    if (m?.att) { for (const d of [...this.srcs(m).flatMap(s => s.e.dc || []), ...(m.ctrl ? [...this.ready(m.ctrl), ...m.ctrl.perms].flatMap(x => x.e.dcA || []) : []), ...this.ps.flatMap(q => q.perms).flatMap(x => x.e.dcAll || [])]) if (d.f(c, this, m) && !(d.once && m.dcT === this.turnNo)) { if (d.plus) b += d.plus; else if (d.po) q = Math.max(0, q - d.n); else if (b) b = Math.max(0, b - d.n); else if (q && !d.bo) q = Math.max(0, q - d.n); } if (e?.bounce) for (const z of this.ps) for (const x of z.perms) if (x.e.narrow) b++; if (m.e.asTX && e?.rt && !e.rt.includes(this.title(m)) && e.rt.some(t => m.e.asTX.includes(t))) b++; }
+    for (const z of this.ps) for (const x of z.perms.length || z.ready.length ? [...z.perms, ...z.ready.filter(y => !y.torpor).flatMap(y => [y, ...y.att])] : []) if (x.e.dcW) for (const d of x.e.dcW) if (d.f(c, this, m, x, e)) { b = Math.max(0, b + (d.b || 0)); q = Math.max(0, q + (d.q || 0)); if (d.any && c.cost?.[0] === 'B') b = Math.max(0, b - d.any); else if (d.any) q = Math.max(0, q - d.any); }
     return [b, q];
   }
-  pays(p, m, c, extra = 0, e) { const [b, q] = this.cost(c, m, e); return (!(b + extra) || (m && m.blood >= b + extra + (m.ally ? 1 : 0) && (!m.ally || e?.bounce))) && p.pool > q; }
+  pays(p, m, c, extra = 0, e) { const [b, q] = this.cost(c, m, e); return (!(b + extra) || (m && m.blood >= b + extra + (m.ally ? 1 : 0) && (!m.ally || e?.bounce || m.e.playD || this.cb?.S.some(s => s.m === m && s.opp.m.e.lifeTax)))) && p.pool > q; }
   paid(m, c) { if (m?.e?.dc?.some(d => d.once && d.f(c, this, m)) && c.cost?.[0] === 'B' && +c.cost[1] > 0) m.dcT = this.turnNo; }
   rescN(m, t) { return Math.max(0, 2 - (m.e.resc || 0) + (t.e.resX || 0)); }
-  payOK(p, x, y) { return (y.drop || (!x.ally && (!y.c || x.blood > y.c))) && !x.payUsed?.has(y) && (!y.card || p.hand.some(h => y.card(h.c))) && (!y.gam || p.lib.length > 0); }
-  payLb(x, y) { return y.drop ? `${x.c.n}: burn for +${y.n}` : y.card ? `${x.c.n}: discard ${y.cn || 'a card'} for +${y.n}` : y.gam ? `${x.c.n}: reveal the top of your library for +1` : `${x.c.n}: burn ${y.c} for +${y.n}`; }
+  payOK(p, x, y) { return (y.drop || (!x.ally && (!y.c || x.blood > y.c))) && (y.many || !x.payUsed?.has(y.grp || y)) && (!y.ok || y.ok(this, p, x)) && (!y.card || p.hand.some(h => y.card(h.c))) && (!y.gam || p.lib.length > 0); }
+  payLb(x, y) { return y.drop ? `${x.c.n}: burn for +${y.n}` : y.card ? `${x.c.n}: discard ${y.cn || 'a card'} for +${y.n}` : y.gam ? `${x.c.n}: reveal the top of your library for +1` : y.how ? `${x.c.n}: ${y.how} for +${y.n}` : `${x.c.n}: burn ${y.c} for +${y.n}`; }
   moveAtt(x, m) { x.m.att = x.m.att.filter(y => y !== x); x.m = m; m.att.push(x); }
+  // Control that lasts until the end of the turn ('end') or until the owner's next unlock phase ('unlock')
+  borrow(p, m, when = 'end') { if (m.ctrl === p) return; m.back = m.back || { p: m.ctrl, when }; this.takeMin(p, m); }
+  async giveBack(when, p) { for (const q of this.alive()) for (const m of [...q.ready]) if (m.back?.when === when && (!p || m.back.p === p)) { const b = m.back.p; m.back = null; if (!b.out) this.takeMin(b, m); } }
+  // Moves the votes of a vampire to the side its controller wants (s = 1 for, -1 against)
+  recast(V, x, s) { const o = V.cast.get(x) || 0, n = Math.abs(o) || Math.max(0, this.votes(x) + this.st(x, 'votes')); if (o > 0) V.f -= o; else V.c += o; if (s > 0) V.f += n; else V.c += n; V.cast.set(x, n * s); V.no = V.no.filter(y => y !== x); if (s < 0) V.no.push(x); this.log(`${this.name(x)} casts ${n} vote${n === 1 ? '' : 's'} ${s > 0 ? 'for' : 'against'}.`); }
+  corrupt(p, m, n = 1) { m.cor.set(p, (m.cor.get(p) || 0) + n); this.log(`${this.name(m)} gets a corruption counter (${m.cor.get(p)}).`); }
+  canceled(m, q) { if (m?.e.cancTax) { this.pool(q, -m.e.cancTax); this.log(`${this.name(m)}: ${q.name} burns ${m.e.cancTax} pool.`, 'bad'); } }
   blood(m, n) { if (n < 0) { n = -Math.min(m.blood, -n); if (n && !m.ally) m.ctrl.wd = null; } m.blood += n; if (!m.ally) m.blood = Math.min(m.blood, this.cap(m)); return n; }
-  cap(m) { return m.c.cap + m.att.filter(a => a.e.disc).length; }
+  cap(m) { return (m.c.cap ?? m.e?.asCap) + (m.att || []).reduce((n, a) => n + (a.e.disc ? 1 : 0) + (a.e.b?.cap || 0), 0) + (m.e?.b?.cap || 0) + (m.capX || 0); }
   name(m) { return m.c.n.split(',')[0]; }
   ready(p) { return p.ready.filter(m => !m.torpor); }
   find(u) { for (const p of this.ps) for (const m of p.ready) if (m.u === u) return m; }
@@ -129,12 +137,12 @@ class Game {
     for (const q of this.alive()) if (q !== p && q !== this.cur && !q.ootUsed) {
       const d = q.hand.find(x => x.c.modes.some(z => z.e.di) && this.pays(q, null, x.c)); if (!d) continue;
       const o = await this.ask(q, { q: 'di', ctx, t: `${this.name(m)} plays ${h.c.n}. Cancel it?`, opts: [{ k: 'play', h: d, r: d.c.modes[0], e: d.c.modes[0].e, ref: d.u, label: d.c.n }, PASS('Allow')] });
-      if (o.pass) continue; q.ootUsed = true; await this.use(q, { h: d, m: null, r: d.c.modes[0] }); this.log(`${h.c.n} is canceled.`, 'bad'); return true;
+      if (o.pass) continue; q.ootUsed = true; await this.use(q, { h: d, m: null, r: d.c.modes[0] }); this.log(`${h.c.n} is canceled.`, 'bad'); if (r.k === 'P') this.canceled(m, q); return true;
     }
     const a = this.a, C = this.cb, foe = r.k === 'R' && a && a.m !== m ? a.m : r.k === 'C' && C ? C.S.find(s => s.m !== m)?.m : null; if (!foe || foe.gone) return false;
     const is = { d: x => r.req.some(([d]) => d === x), strike: () => r.e.strike, aim: () => /\baim\./i.test(h.c.x), frenzy: () => /\bfrenzy\b/i.test(h.c.x), grapple: () => /\bgrapple\b/i.test(h.c.x), low: () => m.ally || this.cap(m) <= 6 };
     const ab = foe.e.sc?.counter?.(this, foe, ctx) || [], os = this.plays(foe.ctrl, r.k === 'R' ? 'AM' : 'C', [foe], e => e.cx && (e.cx.d ? is.d(e.cx.d) : e.cx.what.some(w => is[w]())) && !(e.cx.r1 && C?.cxr === C?.r)); os.push(...ab); if (!os.length) return false;
-    const o = await this.ask(foe.ctrl, { q: 'cx', ctx, t: `${this.name(m)} plays ${h.c.n}. Cancel it?`, opts: [...os, PASS('Allow')] }); if (o.pass) return false; if (o.k === 'sc') { await o.run(); this.log(`${h.c.n} is canceled.`, 'bad'); return 'paid'; }
+    const o = await this.ask(foe.ctrl, { q: 'cx', ctx, t: `${this.name(m)} plays ${h.c.n}. Cancel it?`, opts: [...os, PASS('Allow')] }); if (o.pass) return false; if (o.k === 'sc') { const r = await o.run(); if (r === 'no') return false; this.log(`${h.c.n} is canceled.`, 'bad'); return r === 'free' ? true : 'paid'; }
     if (o.e.cx.r1) C.cxr = C.r; const na = o.e.cx.noAM; await this.use(foe.ctrl, o); if (na && a && !o.cx) a.noAM = 1; if (o.cx) return false; this.log(`${h.c.n} is canceled.`, 'bad'); return true;
   }
   async use(p, o, keep) {
@@ -145,14 +153,14 @@ class Game {
     if (m && !cx) this.paid(m, h.c); if (cx === 'paid') { this.blood(m, -b); this.pool(p, -q); }
     if (cx) { o.cx = 1; o.e = {}; if (keep) p.ash.push(h); } else { if (m) this.blood(m, -(b + (r.e.extra || 0))); this.pool(p, -q); if (m && this.a?.m === m) for (const [d] of r.req) this.a.ds.add(d); }
     if (this.cb?.trap !== undefined && m) this.cb.trap = 3; const cap = p.perms.find(x => x.e.capuchin && x.h !== h); if (cap) { if (--cap.n <= 0) { p.perms = p.perms.filter(x => x !== cap); p.ash.push(cap.h); } }
-    else if (r.e.norep) p.debt.push(r.e.norep); if (q) await this.check(); await this.refill(p); await this.beat(650); return cx ? {} : r.e;
+    else if (r.e.norep) p.debt.push(r.e.norep); if (q) await this.check(); await this.refill(p); if (!cx) { for (const x of m && !m.gone ? this.srcs(m) : []) await x.e.sc?.used?.(this, x, h, r); for (const x of [...this.scs('usedAny')]) await x.e.sc.usedAny(this, x, p, h, r, m); } await this.beat(650); return cx ? {} : r.e;
   }
   async spend(m, o) { // habilidades pagas: equipamento, vampiro, local
     if (o.loc) {
       const x = o.perm, l = o.loc, p = x.ctrl || x.p; if (l.free) this.a?.usedL.add(l); else x.locked = true; if (l.pc) this.pool(p, -l.pc); if (l.bc) this.blood(m, -l.bc); if (l.disc) { const h = await this.pickDisc(p, 'Discard to pay for the ability', h => h.c.ty.includes(l.disc)); if (h) { this.toAsh(p, h, true); await this.refill(p); } }
       if (l.cnt && --x.n <= 0) this.drop(x); if (l.miss && this.a) (this.a.miss = this.a.miss || []).push([m, p, l.miss]); this.log(`${p.name} uses ${x.c.n}: +${o.n} ${{ st: 'stealth', int: 'intercept', bleed: 'bleed', ann: 'bleed' }[l.k] || ''}.`);
     } else {
-      const z = o.by || m, y = o.pay; this.blood(z, -(y.c || 0)); z.payUsed = (z.payUsed || new Set()).add(y); if (y.drop) this.drop(o.src);
+      const z = o.by || m, y = o.pay; this.blood(z, -(y.c || 0)); z.payUsed = (z.payUsed || new Set()).add(y.grp || y); if (y.drop) this.drop(o.src);
       if (y.card) { const h = await this.pickDisc(z.ctrl, 'Discard to pay for the ability', h => y.card(h.c)); if (h) { this.toAsh(z.ctrl, h, true); await this.refill(z.ctrl); } }
       if (y.gam) { const t = z.ctrl.lib.at(-1), bad = t.c.ty.includes('Master'); o.n = bad ? 0 : 1; if (bad) this.blood(z, -1); this.log(`${this.name(z)} reveals ${t.c.n}${bad ? ' and burns 1 blood' : ''}.`); }
       if (y.after) await y.after(this, z); this.log(`${this.name(z)} ${y.drop ? 'uses ' + o.src.c.n : y.c ? `burns ${y.c} blood` : 'uses a special ability'}: +${o.n} ${{ st: 'stealth', int: 'intercept', bleed: 'bleed', votes: 'votes' }[y.k]}.`);
@@ -197,9 +205,9 @@ class Game {
   addPerm(p, h, e) { const x = { u: h.u, h, c: h.c, e, p, n: e.start || 0, locked: false }; if (!this.contest(p, x, 'perms')) p.perms.push(x); return x; }
   attach(m, h, e, p) { const x = { u: h.u, h, c: h.c, e, p, m, n: e.start || 0, life: e.life || 0, locked: false }; m.att.push(x); return x; }
   drop(x) { if (x.m) x.m.att = x.m.att.filter(a => a !== x); else for (const p of this.ps) p.perms = p.perms.filter(a => a !== x); (x.p || x.ctrl).ash.push(x.h); }
-  tense(m) { for (const q of this.alive()) for (const x of q.perms) if (x.e.tension) this.pool(m.ctrl, -x.e.tension); for (const a of [...m.att]) a.e.sc?.left?.(this, a, m); for (const x of this.scs('downed')) x.e.sc.downed(this, x, m); }
-  burnMin(m) { if (m.gone) return; if (!m.torpor) this.tense(m); m.gone = true; m.ctrl.ready = m.ctrl.ready.filter(x => x !== m); for (const a of m.att) a.p.ash.push(a.h); if (m.e.sc?.burnt) m.e.sc.burnt(this, m); else m.own.ash.push(m.h); this.log(`${this.name(m)} is burned.`, 'bad'); for (const x of this.scs('burned')) x.e.sc.burned(this, x, m); }
-  torpor(m) { if (m.gone || m.torpor) return; this.tense(m); m.torpor = true; if (m.tc) { m.title = ''; m.tc = null; } this.log(`${this.name(m)} goes to torpor.`, 'bad'); const f = m.att.find(a => a.e.fame); if (f) { this.pool(m.ctrl, -3); this.log(`${f.c.n}: ${m.ctrl.name} burns 3 pool.`, 'bad'); } for (const a of [...m.att]) if (a.c.n === 'Guardian Angel' || a.e.tBurn) this.drop(a); }
+  tense(m) { for (const q of this.alive()) for (const x of q.perms) if (x.e.tension) this.pool(m.ctrl, -x.e.tension); for (const a of [...m.att]) a.e.sc?.left?.(this, a, m); m.e.sc?.leave?.(this, m); for (const x of this.scs('downed')) x.e.sc.downed(this, x, m); }
+  burnMin(m) { if (m.gone) return; if (m.e.sc?.save?.(this, m)) return; if (!m.torpor) this.tense(m); if (!m.ally) (m.ctrl.burnt = m.ctrl.burnt || []).push([m.h, this.turnNo]); m.gone = true; m.ctrl.ready = m.ctrl.ready.filter(x => x !== m); for (const a of m.att) a.p.ash.push(a.h); if (m.e.sc?.burnt) m.e.sc.burnt(this, m); else m.own.ash.push(m.h); this.log(`${this.name(m)} is burned.`, 'bad'); for (const x of this.scs('burned')) x.e.sc.burned(this, x, m); }
+  torpor(m) { if (m.gone || m.torpor) return; this.tense(m); m.torpor = true; if (m.tc) { m.title = ''; m.tc = null; } this.log(`${this.name(m)} goes to torpor.`, 'bad'); const f = m.att.find(a => a.e.fame); if (f) { this.pool(m.ctrl, -3); this.log(`${f.c.n}: ${m.ctrl.name} burns 3 pool.`, 'bad'); } for (const a of [...m.att]) if (a.c.n === 'Guardian Angel' || a.e.tBurn) this.drop(a); if (m.e.tBurnMe) { this.burnMin(m); return; } m.e.sc?.torped?.(this, m); for (const x of [...this.scs('anyTorpor')]) x.e.sc.anyTorpor(this, x, m); }
   // ---------- laço principal
   async run(first = 0) {
     let p = this.ps[first], n = 0; const ord = this.order(p);
@@ -222,22 +230,22 @@ class Game {
     for (const q of this.ps) for (const m of q.ready) { m.tmp = {}; m.payUsed = null; m.used = new Set(); m.bled = m.pol = false; m.onceQ = false; m.onceA = null; if (q === p) m.fresh = false; }
     p.debt = p.debt.filter(x => x === 'discard');
     for (const x of p.perms) x.locked = false;
-    for (const m of p.ready) { m.locked = !!m.stay; m.stay = false; for (const a of m.att) { a.locked = false; if (a.e.stay) m.locked = true; } }
-    await this.beat(500); await this.unlock(p); await this.check(); await this.refill(p);
+    for (const m of p.ready) { m.locked = !!m.stay || (m.locked && m.e.unlIf?.(this, m) === false); m.stay = false; for (const a of m.att) { a.locked = false; if (a.e.stay) m.locked = true; } }
+    await this.beat(500); await this.giveBack('unlock', p); await this.unlock(p); await this.check(); await this.refill(p);
     this.phase = 'mestre'; await this.master(p);
     this.phase = 'servos'; this.acted = 0; await this.offTurn(p); await this.minions(p);
     this.phase = 'influência'; await this.influence(p);
     this.phase = 'descarte'; p.debt = p.debt.filter(x => x === 'unlock'); await this.refill(p); await this.discards(p); await this.check();
-    for (const q of this.ps) for (const m of q.ready) if (m.eot) { m.eot = 0; m.locked = false; }
+    for (const q of this.ps) for (const m of q.ready) if (m.eot) { m.eot = 0; m.locked = false; } await this.giveBack('end');
     for (const x of p.perms.filter(x => x.e.coven)) { p.perms = p.perms.filter(y => y !== x); const q = this.prev(p); x.p = q; q.perms.push(x); this.log(`${q.name} takes over ${x.c.n}.`); }
-    if (p.tmpHand) { p.tmpHand = 0; await this.refill(p); } p.lastT = this.turnNo;
+    if (p.tmpHand) { p.tmpHand = 0; await this.refill(p); } for (const q of this.alive()) if (q.hand.length > this.hmax(q)) await this.refill(q); p.lastT = this.turnNo;
   }
   async discards(p) {
     p.dpa = 1 + this.sum(p, 'dpa'); let ev = false;
     for (let g = 0; g < 20; g++) {
       const o = await this.ask(p, { q: 'discardPhase', t: p.dpa > 0 ? 'Discard phase: swap a card if you like' : 'Discard phase', opts: [...(p.dpa > 0 ? p.hand.map(h => ({ k: 'disc', h, ref: h.u, label: h.c.n })) : []), ...(p.dpa > 0 && !ev ? p.hand.filter((h, i, l) => h.c.modes.some(r => r.k === 'V' && r.ok) && !this.onceG.has(h.c.n) && l.findIndex(y => y.c.id === h.c.id) === i).map(h => ({ k: 'event', h, e: h.c.modes[0].e, ref: h.u, label: `Play event: ${h.c.n}` })) : []), ...this.useOpts(p, 'disc'), PASS('End turn')] });
       if (o.pass) break; if (o.x) { await this.doUse(p, o); continue; }
-      p.dpa--; if (o.k === 'event') { ev = true; this.onceG.add(o.h.c.n); await this.use(p, { h: o.h, m: null, r: o.h.c.modes[0] }, true); this.addPerm(p, o.h, o.e); await this.refill(p); continue; }
+      p.dpa--; if (o.k === 'event') { ev = true; this.onceG.add(o.h.c.n); await this.use(p, { h: o.h, m: null, r: o.h.c.modes[0] }, true); this.addPerm(p, o.h, o.e); for (const x of [...this.scs('evPlayed')]) await x.e.sc.evPlayed(this, x, p, o.h); await this.check(); await this.refill(p); continue; }
       this.toAsh(p, o.h, true); this.log(`${p.name} discards ${o.h.c.n}.`); this.draw1(p); for (const x of this.scs('discarded')) await x.e.sc.discarded(this, x, p, o.h);
     }
     for (const x of this.scs('discEnd')) await x.e.sc.discEnd(this, x, p);
@@ -255,8 +263,8 @@ class Game {
     }
     for (const m of p.ready.filter(m => m.tc)) {
       const t = m.tc; if (!this.ps.some(q => q.ready.some(o => o !== m && o.tc === t))) { m.tc = null; continue; }
-      const o = m.blood > 0 && !this.ps.some(q => q.ready.some(y => y !== m && y.tc === t && y.e.holdT)) ? await this.ask(p, { q: 'contestT', m, t: `${this.name(m)} keeps contesting the title?`, opts: [{ k: 'yes', label: 'Pay 1 blood' }, { k: 'no', label: 'Yield the title' }] }) : { k: 'no' };
-      if (o.k === 'yes') this.blood(m, -1); else { m.title = ''; m.tc = null; this.log(`${this.name(m)} yields the title.`); }
+      const tx = 1 + (m.e.conSelf?.(this, m) || 0) + this.ps.flatMap(q => q.ready).reduce((n, y) => n + (y !== m && y.tc === t ? y.e.conX || 0 : 0), 0), o = m.blood >= tx && !this.ps.some(q => q.ready.some(y => y !== m && y.tc === t && y.e.holdT)) ? await this.ask(p, { q: 'contestT', m, t: `${this.name(m)} keeps contesting the title?`, opts: [{ k: 'yes', label: `Pay ${tx} blood` }, { k: 'no', label: 'Yield the title' }] }) : { k: 'no' };
+      if (o.k === 'yes') this.blood(m, -tx); else { m.title = ''; m.tc = null; this.log(`${this.name(m)} yields the title.`); }
     }
     if (this.edge === p) { p.pool++; this.log(`${p.name} gains 1 pool from the Edge.`); }
     const fed = this.fed, dr = new Set();
@@ -268,7 +276,7 @@ class Game {
       if (x.e.dreams && this.edge === p) { const o = await this.ask(p, { q: 'dreams', t: `${x.c.n}: lock to gain 1 pool?`, opts: [{ k: 'yes', label: 'Gain 1 pool' }, PASS('Keep')] }); if (!o.pass) { this.pool(p, 1); this.dream(x); } }
       if (x.e.trouble) {
         const q = this.next(p), v = this.ready(q).filter(m => !m.locked); const o = await this.ask(p, { q: 'trouble', v, t: `Give ${x.c.n} to your prey and lock up to 2 of their vampires?`, opts: [{ k: 'yes', label: 'Give and lock' }, PASS('Keep')] });
-        if (!o.pass) { p.perms = p.perms.filter(y => y !== x); x.p = q; q.perms.push(x); for (const m of v.sort((a, b) => b.c.cap - a.c.cap).slice(0, 2)) m.locked = true; this.log(`${x.c.n} passes to ${q.name} and locks their minions.`, 'bad'); }
+        if (!o.pass) { p.perms = p.perms.filter(y => y !== x); x.p = q; q.perms.push(x); for (const m of v.sort((a, b) => this.cap(b) - this.cap(a)).slice(0, 2)) m.locked = true; this.log(`${x.c.n} passes to ${q.name} and locks their minions.`, 'bad'); }
       }
     }
     for (const q of this.alive()) if (q !== p) for (const x of q.perms) if (x.e.jack) for (let i = 0; i < x.n; i++) {
@@ -278,7 +286,7 @@ class Game {
     for (const q of this.alive()) for (const x of q.perms) if (x.e.revolt && !this.ready(p).some(m => m.sect === 'anarch')) { this.pool(p, -x.e.revolt); this.log(`${x.c.n}: ${p.name} burns ${x.e.revolt} pool.`, 'bad'); }
     for (const q of this.alive()) for (const m of q.ready) if (m.torpor && m.att.some(a => a.e.fame)) { this.pool(p, -1); this.log(`Fame: ${p.name} burns 1 pool.`, 'bad'); }
     for (const m of p.ready) for (const a of m.att) if (a.e.doll === 'unlock') await this.doll(p, m, a);
-    for (const m of p.ready) if (m.ally && m.e.regen && m.blood <= m.e.regen) m.blood++; await this.legion(p); for (const x of [...this.scs('unlock')]) if ((x.ctrl || x.m?.ctrl || x.p) === p) { await x.e.sc.unlock(this, p, x); await this.check(); }
+    for (const m of p.ready) if (m.ally && m.e.regen && m.blood <= m.e.regen) m.blood++; await this.legion(p); for (const x of [...this.scs('unlock')]) if ((x.ctrl || x.m?.ctrl || x.p) === p) { await x.e.sc.unlock(this, p, x); await this.check(); } for (const m of [...p.ready]) if (m.torpor && m.e.sc?.unlockT) await m.e.sc.unlockT(this, p, m);
     for (const x of [...this.scs('eachUnlock')]) { await x.e.sc.eachUnlock(this, p, x); await this.check(); }
   }
   dream(x) { x.locked = true; if (++x.n >= 3) this.drop(x); }
@@ -293,7 +301,7 @@ class Game {
       if (e.rt && !this.ready(p).some(m => e.rt.includes(this.title(m)) || (e.rt[0] === 'titled' && this.title(m)))) continue;
       if ((e.g1 && this.onceG.has(h.c.n)) || (e.oneT && this.onceT.has(h.c.n)) || (e.rc && !this.ready(p).some(m => !m.ally && this.cap(m) >= e.rc)) || (e.rs && !this.ready(p).some(m => e.rs.split('|').includes(m.sect)))) continue;
       let ts = null;
-      if (e.on) ts = (e.on === 'mine' ? this.ready(p) : all).filter(m => (!m.ally || e.noBlk || e.okAlly) && !(e.onF && !e.onF(this, m, p)) && !(e.disc && this.lv(m, e.disc) > 1) && !m.att.some(a => a.c.id === h.c.id) && !(m.e.noFrz && /\bfrenzy\b/i.test(h.c.x)) && !(m.e.noCtr && /\bcontract\b/i.test(h.c.x)) && !(e.rep && (m.title || m.c.cap < 4 || m.sect !== 'camarilla')));
+      if (e.on) ts = (e.on === 'mine' ? this.ready(p) : all).filter(m => (!m.ally || e.noBlk || e.okAlly) && !(e.onF && !e.onF(this, m, p)) && !(e.disc && this.lv(m, e.disc) > 1) && !m.att.some(a => a.c.id === h.c.id) && !(m.e.noFrz && /\bfrenzy\b/i.test(h.c.x)) && !(m.e.noCtr && /\bcontract\b/i.test(h.c.x)) && !(e.rep && (m.title || this.cap(m) < 4 || m.sect !== 'camarilla')));
       const i = e.minst; if (i) { if (i.t === 'lock') ts = all.filter(m => !m.locked); if (i.t === 'blood' || i.t === 'fill') ts = all.filter(m => !m.ally && m.blood < this.cap(m)); if (i.t === 'tap') ts = this.ready(p).filter(m => !m.ally && m.blood >= i.min && !m.villein); if (i.t === 'sc') { if (i.ok && !i.ok(this, p)) continue; if (i.ts) ts = i.ts(this, p); } }
       if (ts) ts = ts.filter(m => p.pool > this.cost(h.c)[1] + (m.att?.some(a => a.e.secure) ? 1 : 0));
       if (ts && !ts.length) continue; if (!r.ok && p.bot) continue;
@@ -338,7 +346,7 @@ class Game {
       let tgt = null; if (o.ts) { const t = await this.ask(p, { q: 'mtarget', e: o.e, t: `${o.h.c.n}: choose the target`, opts: o.ts.map(m => ({ k: 'm', m, ref: m.u, label: m.c ? this.name(m) : this.lab(m) })) }); tgt = t.m; }
       p.mpa--; if (o.h.c.tr && !trif) { trif = true; p.mpa++; } if (o.e.g1) this.onceG.add(o.h.c.n); this.onceT.add(o.h.c.n);
       if (await this.sudden(p, o)) continue; if (tgt?.att?.some(a => a.e.secure)) this.pool(p, -1);
-      await this.use(p, { h: o.h, m: null, r: o.r }, o.e.perm || o.e.minst?.keep); await this.doMaster(p, o.h, o.e, tgt); await this.check(); for (const x of this.scs('mastered')) await x.e.sc.mastered(this, x, p);
+      await this.use(p, { h: o.h, m: null, r: o.r }, o.e.perm || o.e.minst?.keep); await this.doMaster(p, o.h, o.e, tgt); await this.check(); for (const x of this.scs('mastered')) await x.e.sc.mastered(this, x, p, o.h, tgt, o.e);
     }
   }
   async sudden(p, o) {
@@ -363,7 +371,7 @@ class Game {
   // ---------- fase dos servos
   targets(p, who, scope, m) {
     const q = scope === 'your prey' ? [this.next(p)] : /predator/.test(scope) ? [...new Set([this.next(p), this.prev(p)])] : this.alive().filter(x => x !== p);
-    return q.flatMap(x => this.ready(x)).filter(t => !this.hidden(t, p, m) && (typeof who === 'function' ? who(t, m, this) : who === 'weak' ? t.locked || (!t.ally && t.blood <= 3) : /^locked/.test(who) ? t.locked : /minion/.test(who) ? true : who === 'vampire' ? !t.ally : who === 'ally' ? t.ally : who === 'ally or younger vampire' ? t.ally || t.c.cap < m.c.cap : !t.ally && t.c.cap < m.c.cap));
+    return q.flatMap(x => this.ready(x)).filter(t => !this.hidden(t, p, m) && (typeof who === 'function' ? who(t, m, this) : who === 'weak' ? t.locked || (!t.ally && t.blood <= 3) : /^locked/.test(who) ? t.locked : /minion/.test(who) ? true : who === 'vampire' ? !t.ally : who === 'ally' ? t.ally : who === 'ally or younger vampire' ? t.ally || this.cap(t) < this.cap(m) : !t.ally && this.cap(t) < this.cap(m)));
   }
   hidden(t, p, m) { return t.ctrl !== p && t.att?.some(a => a.e.secure || (a.e.cloak && !this.lv(m, 'aus'))); }
   anyM(p) { return this.alive().filter(q => q !== p); }
@@ -371,7 +379,7 @@ class Game {
   locs(p) { return this.alive().filter(q => q !== p).flatMap(q => q.perms.filter(x => x.e.isLoc)); }
   actTargets(p, m, a) { // null: não precisa; []: sem alvo
     if (a.t === 'sc') return a.ts ? a.ts(this, p, m) : null; if (a.t === 'bleed' && a.any) return a.any === 2 ? [...new Set([this.next(p), this.prev(p)])] : this.anyM(p); if (a.t === 'stealPool') return this.anyM(p);
-    if (a.t === 'fight') return this.targets(p, a.who, a.scope, m); if (a.t === 'unc') return p.unc.filter(u => u.blood < u.c.cap && (!a.y || u.c.cap < m.c.cap));
+    if (a.t === 'fight') return this.targets(p, a.who, a.scope, m); if (a.t === 'unc') return p.unc.filter(u => u.blood < u.c.cap && (!a.y || u.c.cap < this.cap(m)));
     if (a.t === 'burn' || a.t === 'steal') return a.what === 'location' ? this.locs(p) : this.gear(p, m);
     if (a.t === 'search') return p.lib.filter((h, i, l) => h.c.ty.includes('Equipment') && this.pays(p, m, h.c) && this.can(m, h.c, h.c.modes[0]) && l.findIndex(y => y.c.id === h.c.id) === i); return null;
   }
@@ -380,7 +388,7 @@ class Game {
     const tor = this.alive().flatMap(q => q.ready.filter(x => x.torpor));
     for (const m of p.ready) {
       if (!only && !m.e.noAct && !m.fresh && !hungry && (m.locked || m.torpor)) this.lockActs(p, m, o);
-      if (m.e.noAct || (only ? m !== only : m.locked || m.fresh)) continue; const N = this.name(m), add = (x) => { if (!(x.dir && m.e.noDir?.(this, m))) o.push({ m, ref: m.u, who: N, st: 0, ...x }); };
+      if (m.e.noAct || (only ? m !== only : m.locked || m.fresh)) continue; const N = this.name(m), add = (x) => { if (!(x.dir && m.e.noDir?.(this, m)) && !(!x.dir && m.e.noUnd && !/^(hunt|leave)$/.test(x.k))) o.push({ m, ref: m.u, who: N, st: 0, ...x }); };
       if (m.torpor) { if (!hungry && m.blood >= 2) add({ k: 'leave', label: 'Leave torpor (2 blood)', st: 1 }); continue; }
       if (!m.ally && m.blood === 0) { add({ k: 'hunt', label: 'Hunt (mandatory)', st: 1 }); continue; }
       if (hungry) continue;
@@ -411,13 +419,13 @@ class Game {
       const hv = this.alive().filter(q => q !== p).flatMap(q => this.ready(q)).filter(t => t.att.some(a => a.e.haven) && !this.hidden(t, p, m)); if (hv.length) add({ k: 'fight', e: { act: {} }, ts: hv, st: 1, dir: 1, label: 'Combat from Haven Uncovered' });
       if (!m.ally) for (const t of tor) if (t !== m) {
         const mine = t.ctrl === p; if (!m.e.noResc && m.blood + t.blood >= this.rescN(m, t)) add({ k: 'rescue', tm: t, st: mine ? 1 : 0, dir: !mine, label: `Rescue ${this.name(t)} from torpor` });
-        if (!m.e.noDiab) add({ k: 'diab', tm: t, st: mine ? 1 : 0, dir: !mine, label: `Diablerize ${this.name(t)}` });
+        if (!m.e.noDiab) add({ k: 'diab', tm: t, must: m.e.mustD && this.cap(t) > this.cap(m), st: mine ? 1 : 0, dir: !mine, label: `Diablerize ${this.name(t)}` });
       }
       if (!m.ally && m.sect !== 'anarch' && !m.title) { const c = this.ready(p).some(x => x.e.freeAn) ? 0 : this.ready(p).some(x => x.sect === 'anarch') ? 1 : 2; if (m.blood >= c) add({ k: 'anarch', c, st: 1, label: `Become Anarch (${c} blood)` }); }
-      for (const q of this.alive()) for (const x of [...q.perms, ...this.ready(q).flatMap(y => y.att)]) { const ba = x.e.burnAct, sa = x.e.stealAct, fits = w => !((m.ally && /vampire|anarch/.test(w.who)) || (/anarch/.test(w.who) && m.sect !== 'anarch') || (/titled/.test(w.who) && !this.title(m)) || (w.cap && m.c.cap < w.cap) || (w.pc && p.pool <= w.pc)); if (ba && (q !== p || x.e.noBlk) && fits(ba)) add({ k: 'burnPerm', x, act: ba.pc ? ba : null, dir: q !== p, st: ba.st, label: `Burn ${x.c.n} (${q.name})` }); if (q !== p && sa && fits(sa)) add({ k: 'stealPerm', x, dir: 1, st: sa.st, label: `Steal ${x.c.n} (${q.name})` }); }
+      for (const q of this.alive()) for (const x of [...q.perms, ...this.ready(q).flatMap(y => y.att)]) { const ba = x.e.burnAct, sa = x.e.stealAct, fits = w => !((m.ally && /vampire|anarch/.test(w.who)) || (/anarch/.test(w.who) && m.sect !== 'anarch') || (/titled/.test(w.who) && !this.title(m)) || (w.cap && this.cap(m) < w.cap) || (w.pc && p.pool <= w.pc)); if (ba && (q !== p || x.e.noBlk) && fits(ba)) add({ k: 'burnPerm', x, act: ba.pc ? ba : null, dir: q !== p, st: ba.st, label: `Burn ${x.c.n} (${q.name})` }); if (q !== p && sa && fits(sa)) add({ k: 'stealPerm', x, dir: 1, st: sa.st, label: `Steal ${x.c.n} (${q.name})` }); }
       if (!p.bot) for (const y of this.ready(p)) if (y !== m) for (const a of y.att) if (a.c.ty.includes('Equipment')) add({ k: 'move', x: a, st: 1, label: `Take ${a.c.n} from ${this.name(y)}` });
     }
-    return o.filter(x => !(x.m.e.must?.(this, x.m) && !x.must && x.k !== 'hunt' && o.some(y => y.m === x.m && y.must)));
+    return o.filter(x => { x.ec = this.acost(x.m, x); return !(x.ec && x.m.blood < x.ec); }).filter(x => !(x.m.e.must?.(this, x.m) && !x.must && x.k !== 'hunt' && o.some(y => y.m === x.m && y.must)));
   }
   // Cartas de ação de quem está em torpor ou travado
   lockActs(p, m, o) {
@@ -427,40 +435,50 @@ class Game {
       o.push({ m, ref: m.u, who: this.name(m), h, r, e, hand: h.u, k: e.act.t, n: e.act.n || 0, st: e.bst || 0, dir: e.act.t === 'bleed' ? 1 : 0, label: `${L}${lv ? ': leave torpor' : `: bleed +${e.act.n}`}` });
     }
   }
-  polOk(p, e, m) { const t = e.pol.t; if (t === 'sc') return !e.pol.ok || e.pol.ok(this, p, m); if (t === 'parity') return this.alive().some(q => q !== p && q.pool > p.pool); if (t === 'banish' || t === 'exp') return this.alive().some(q => q !== p && this.ready(q).some(x => t === 'exp' || (!x.ally && (!m || x.c.cap < m.c.cap)))); if (t === 'title') return this.alive().some(q => this.ready(q).some(m => this.isClan(m, e.pol.clan))); return true; }
+  polOk(p, e, m) { const t = e.pol.t; if (t === 'sc') return !e.pol.ok || e.pol.ok(this, p, m); if (t === 'parity') return this.alive().some(q => q !== p && q.pool > p.pool); if (t === 'banish' || t === 'exp') return this.alive().some(q => q !== p && this.ready(q).some(x => t === 'exp' || (!x.ally && (!m || this.cap(x) < this.cap(m))))); if (t === 'title') return this.alive().some(q => this.ready(q).some(m => this.isClan(m, e.pol.clan))); return true; }
   async minions(p) {
     for (let g = 0; g < 80; g++) {
+      await this.offAsk(p, 'minion');
       const o = await this.ask(p, { q: 'action', t: 'Minion phase: choose a minion to act', opts: [...this.actions(p), ...this.useOpts(p, 'minion'), PASS('Go to influence')].filter((x, i, a) => !(x.pass && a.some(y => y.k === 'hunt' && /mandatory/.test(y.label)))) });
       if (o.pass) return; if (o.x && !o.m) { await this.doUse(p, o); continue; } if (o.k === 'coven') { await this.doUse(p, o); continue; }
       await this.act(p, o); this.a = null; this.cb = null; await this.check(); await this.refill(p);
     }
   }
+  // Abilities usable in another Methuselah's turn
+  async offAsk(p, ph) {
+    for (const x of [...this.scs('offT')]) { const q = x.ctrl || x.m?.ctrl || x.p, k = this.turnNo + '/' + this.acted; if (q === p || x.offK === k) continue; const l = x.e.sc.offT(this, q, x, ph, p) || []; if (!l.length) continue; const o = await this.ask(q, { q: 'sc', t: `${x.c.n} (${p.name}'s turn)`, opts: [...l.map(z => ({ k: 'sc', ref: x.u, v: 1, ...z, label: `${x.c.n}: ${z.label}` })), PASS('No')] }); if (o.pass) { x.offK = k; continue; } await o.run(); await this.check(); }
+  }
+  // Extra blood an action costs because of cards in play; null when it cannot be paid
+  acost(m, o) { if (m.ally) return 0; let n = 0; for (const x of this.scs('acost')) n += x.e.sc.acost(this, x, m, o) || 0; return n; }
   async act(p, o) {
     const m = o.m, e = o.e || {}, prey = this.next(p), was = m.locked; let tm = o.tm || null;
     if (o.ts) { const t = await this.ask(p, { q: 'target', o, t: `${o.h ? o.h.c.n : 'Action'}: choose the target`, opts: o.ts.map(t => ({ k: 't', x: t, ref: t.u, label: this.lab(t) })) }); tm = t.x; }
     if (o.k === 'fight') m.used.add('fight'); if (o.k === 'sc' && !o.h) m.used.add(o.act.key || o.act.label); if (e.g1) this.onceG.add(o.h.c.n);
+    for (const q of this.ps) for (const x of q.ready) if (x.payUsed) for (const y of [...x.payUsed]) if (y.pa) x.payUsed.delete(y);
     const a = this.a = { p, m, k: o.k, o, e, h: o.h, tm, x: o.x, dir: !!o.dir, tp: o.tp || (o.dir ? (tm ? (tm.hand ? tm : tm.ctrl || tm.m?.ctrl || tm.p || prey) : o.x ? o.x.m?.ctrl || o.x.p : prey) : null), st: o.st, n: o.n || 0, adds: 0, int: new Map(), woke: new Set(), failed: new Set(), noBlk: new Set(), used: new Set(), usedL: new Set(), ds: new Set(), anyB: new Set(), bb: [], fa: [], relock: [], lim: false, lockF: false, after: [], rc: 0, title: o.h ? o.h.c.n : { hunt: 'Hunt', bleed: 'Bleed', leave: 'Leave torpor', rescue: 'Rescue', diab: 'Diablerie', anarch: 'Become Anarch', fight: 'Enter combat' }[o.k] || o.label };
     if (e.act?.sa) a.selfAgg = e.act.sa;
     a.bleed = () => Math.max(0, this.bleed(m) + this.st(m, 'vs') + a.n + a.adds);
     a.stealth = () => a.st + this.st(m, 'st') + (o.k === 'hunt' ? this.st(m, 'stHunt') : 0) + (o.k === 'polit' ? this.st(m, 'stPol') : 0) + (!a.dir ? this.st(m, 'stUnd') : 0);
+    o.tgt = tm; o.ec = this.acost(m, o);
     if (o.k === 'bleed') { m.bled = true; } if (o.k === 'polit') m.pol = true; if (p.veil > 0) { p.veil--; a.st++; }
     m.locked = true; this.acted++; if (o.h) { p.hand = p.hand.filter(x => x !== o.h); m.used.add(o.h.c.n); p.stats.played[o.h.c.id] = (p.stats.played[o.h.c.id] || 0) + 1; this.ui?.onCard?.(o.h.c, p, o.r, m); for (const [d] of o.r?.req || []) a.ds.add(d); }
     this.log(`${this.name(m)}: ${o.label}${tm ? ' → ' + (tm.c ? tm.c.n.split(',')[0] : tm.name) : ''}.`, 'act'); await this.beat(900);
     if (o.h && await this.countered(p, o.h, o.r, m)) { p.ash.push(o.h); m.locked = was; if (o.k === 'bleed') m.bled = false; if (o.k === 'polit') m.pol = false; await this.refill(p); return; }
     if (o.h) { if (e.norep) p.debt.push(e.norep); await this.refill(p); }
     const toss = () => { if (o.h && !a.kept) { p.ash.push(o.h); a.kept = true; } };
-    await this.mods(a, 'ann'); if (tm?.e?.coin && a.dir && rnd() < .5) { a.end = true; this.log(`${this.name(tm)}: the coin flip fails, so does the action.`, 'big'); }
+    await this.mods(a, 'ann'); if (tm?.e?.coin && a.dir && rnd() < .5) { a.end = true; this.log(`${this.name(tm)}: the coin flip fails, so does the action.`, 'big'); } for (const x of [...this.scs('ann')]) if (!m.gone) await x.e.sc.ann(this, x, a);
+    if (!a.end) for (const x of [...this.scs('deny')]) for (const q of this.alive()) { const z = a.end ? null : x.e.sc.deny(this, q, x, a); if (!z) continue; const r = await this.choose(q, `${x.c.n}: ${z.label}?`, ['Yes'], { v: () => z.v ?? 1, none: 'No' }); if (r && await z.run() !== false) { a.end = true; this.log(`${x.c.n} makes the action fail.`, 'big'); await this.refill(q); } }
     for (let turn = 0; turn < 4; turn++) {
       let res = a.end ? 'end' : await this.blocks(a), again = 0;
       while (res === 'ok' && a.k === 'bleed' && again++ < 8) {
         await this.mods(a, 'bleed'); const t = a.tp, r = await this.bleedReact(a);
         if (r === 'bounce') { if (a.tp !== t) res = await this.blocks(a); } else if (r !== 'reduce') break;
       }
-      if (a.end) { toss(); a.res = 'no'; this.log('The action ends with no effect.'); break; }
+      if (a.end) { if (a.k === 'bleed') p.failBl = this.turnNo; toss(); a.res = 'no'; this.log('The action ends with no effect.'); break; }
       if (res === 'blocked') {
         const b = a.blocker; a.res = 'blk'; this.log(`${this.name(b)} blocks.`, 'act');
         if (b.fake) { toss(); this.drop(b.x); await this.damage(m, 1, true, null, true); break; }
-        b.locked = !(b.nl || b.e.nlk?.(this, b, a)); b.nl = 0; if (b.reUnlE && b.blood) { this.blood(b, -1); b.locked = false; } b.reUnlE = 0; if (b.e.bkG) this.blood(b, b.e.bkG); if (b.e.bkP) b.oPr = 1; for (const x of this.srcs(m)) await x.e.sc?.blocked?.(this, x, a);
+        b.locked = !(b.nl || b.e.nlk?.(this, b, a)); b.nl = 0; if (b.reUnlE && b.blood) { this.blood(b, -1); b.locked = false; } b.reUnlE = 0; if (b.e.bkG) this.blood(b, b.e.bkG); if (b.e.bkP) b.oPr = 1; for (const x of this.srcs(m)) await x.e.sc?.blocked?.(this, x, a); for (const x of this.srcs(b)) await x.e.sc?.bks?.(this, x, a);
         await this.beat(600); if (this.ok(m) && await this.obey(a, b, true)) { toss(); break; }
         if (o.k === 'leave') { if (!b.ally && !b.e.noDiab) { const d = await this.ask(b.ctrl, { q: 'diabBlock', t: `Diablerize ${this.name(m)}?`, opts: [{ k: 'yes', label: 'Diablerize' }, PASS('No')] }); if (!d.pass) await this.diablerie(b, m); } }
         else await this.combat(m, b, a);
@@ -472,7 +490,7 @@ class Game {
     }
     for (const x of a.relock) if (x !== a.blocker && this.ok(x)) x.locked = true; for (const [x, q, n] of a.miss || []) if (x !== a.blocker) this.pool(q, -n);
     if (a.selfAgg && this.ok(m)) await this.damage(m, a.selfAgg, true, null, true);
-    await this.check();
+    if (a.k === 'bleed' && a.res !== 'ok') p.failBl = this.turnNo; await this.check();
     if (a.res === 'ok' && a.gp) this.pool(p, a.gp);
     if (a.res === 'ok' && !a.rc) for (const x of m.att) if (x.e.perfect && !m.onceQ) { m.onceQ = true; this.blood(m, 1); }
     if (!m.gone && a.fm && a.res === 'ok' && m.locked && m.blood > 0) { const q = await this.choose(p, `Forced March: burn 1 blood to unlock ${this.name(m)}?`, ['Unlock'], { v: () => (m.blood > 2 ? 2 : -1), none: 'No' }); if (q) { this.blood(m, -1); m.locked = false; } }
@@ -481,7 +499,7 @@ class Game {
   }
   // Reações de quem está prestes a entrar em combate com um vampiro agente (Obedience)
   async obey(a, t, blk) {
-    const q = t.ctrl, os = t.ally || a.m.ally || a.m.c.cap >= t.c.cap ? [] : this.plays(q, 'R', [t], e => e.obey).filter(() => blk || !t.locked || a.woke.has(t)); if (!os.length) return false;
+    const q = t.ctrl, os = t.ally || a.m.ally || this.cap(a.m) >= this.cap(t) ? [] : this.plays(q, 'R', [t], e => e.obey).filter(() => blk || !t.locked || a.woke.has(t)); if (!os.length) return false;
     const o = await this.ask(q, { q: 'obey', a, b: t, t: `${this.name(a.m)} is about to enter combat with ${this.name(t)}. End the action?`, opts: [...os, PASS('Fight')] }); if (o.pass) return false;
     const e = await this.use(q, o); a.rc++; if (o.cx) return false; if (e.obey === 1) a.m.locked = false; if (blk) t.locked = false; a.res = 'no'; this.log('The action ends before combat.', 'big'); return true;
   }
@@ -505,11 +523,14 @@ class Game {
     if (e.oMan) a.m.oM = 1; if (e.oPress) a.m.oPr = 1; if (e.noEq) a.m.noEq = 1; if (e.ceF) a.m.ceR = 1; if (e.nbAl) a.nbAl = e.nbAl; if (e.bb) a.bb.push(e.bb); if (e.fm) a.fm = 1; if (e.ita) a.ita = 1; if (e.gp) a.gp = (a.gp || 0) + e.gp;
     if (e.capt && a.margin > 0) { const q = Math.min(e.captPool || 0, a.margin); this.pool(a.p, q); this.blood(m, a.margin - q); }
     if (e.amici && a.margin > 0) { let n = a.margin; if (n) { this.pool(a.p, 1); n--; } for (const x of this.ready(a.p)) if (n > 0 && norm(x.c.clan) === 'lasombra') { this.blood(x, 1); n--; } }
-    if (e.noOne) { const l = this.anyM(a.p).flatMap(q => this.ready(q)).filter(x => !x.ally && (e.noOne === 'any' || x.c.cap < a.m.c.cap || (e.noOne === 'ty' && this.title(x)))); const v = await this.choose(a.p, 'Who cannot block?', l, { v: x => (x.locked ? -3 : 0) + (a.dir ? (x.ctrl === a.tp ? 5 : 0) : 2) + this.icept(x, a) * 2 + x.c.cap * .1 }); if (v) a.noBlk.add(v); }
+    if (e.noOne) { const l = this.anyM(a.p).flatMap(q => this.ready(q)).filter(x => !x.ally && (e.noOne === 'any' || this.cap(x) < this.cap(a.m) || (e.noOne === 'ty' && this.title(x)))); const v = await this.choose(a.p, 'Who cannot block?', l, { v: x => (x.locked ? -3 : 0) + (a.dir ? (x.ctrl === a.tp ? 5 : 0) : 2) + this.icept(x, a) * 2 + this.cap(x) * .1 }); if (v) a.noBlk.add(v); }
   }
   icept(b, a) { return this.st(b, 'int') + (a.k === 'polit' ? this.st(b, 'intPol') : 0) + (a.k === 'bleed' && a.tp === b.ctrl ? this.st(b, 'intMe') : 0) + (a.k === 'bleed' ? this.st(b, 'intBleed') : 0) + (a.dir && a.tp === b.ctrl ? this.st(b, 'intDir') : 0) + (a.int.get(b) || 0); }
+  far(b, a) { const f = b.e.anyBlk; return typeof f === 'function' ? f(this, b, a) : f; }
   bcost(b, a) { let n = b.e.bkC || 0; for (const x of a.bb) if (typeof x === 'number' ? !b.ally : !this.lv(b, x.no)) n += x.n || x; for (const s of this.srcs(a.m)) n += s.e.sc?.bcost?.(this, b, a) || 0; return n; }
-  mayBlock(b, a) { const c = this.bcost(b, a); return this.ok(b) && (!b.locked || a.woke.has(b)) && !a.failed.has(b) && !a.noBlk.has(b) && !this.srcs(b).some(s => s.e.noBlk || (s.e.nbV && !a.m.ally)) && !(a.noV && !b.ally) && !(a.e?.noTi && this.title(b)) && !(a.nbAl && b.ally) && !b.e.nbk?.(this, b, a) && !this.srcs(a.m).some(s => s.e.nb?.(this, b, a)) && !(c && (b.ally || b.blood < c)) && b !== a.m && b.expT !== this.turnNo; }
+  mayBlock(b, a) { const c = this.bcost(b, a); return this.ok(b) && (!b.locked || a.woke.has(b)) && !a.failed.has(b) && !a.noBlk.has(b) && !this.srcs(b).some(s => s.e.noBlk || (s.e.nbV && !a.m.ally)) && !(a.noV && !b.ally) && !(a.e?.noTi && this.title(b)) && !(a.nbAl && b.ally) && !b.e.nbk?.(this, b, a) && !this.srcs(a.m).some(s => s.e.nb?.(this, b, a)) && !(c && (b.ally || b.blood < c)) && !this.btax(b, a).no && b !== a.m && b.expT !== this.turnNo; }
+  // Other prices of a block attempt: blood or life, top card of the library
+  btax(b, a) { const r = { life: 0, lib: 0 }; for (const x of [...this.scs('btax')]) { const z = x.e.sc.btax(this, x, b, a) || {}; r.life += z.life || 0; r.lib += z.lib || 0; } if (a.btax) { const z = a.btax(b) || {}; r.life += z.life || 0; } if (r.life && b.blood < r.life + (b.ally ? 1 : 0) + (b.ally ? 0 : this.bcost(b, a))) r.no = 1; if (r.lib && b.ctrl.lib.length < r.lib) r.no = 1; return r; }
   awake(p, a) { return this.ready(p).filter(m => !m.locked || a.woke.has(m)); }
   reactOK(e, m, a, p) {
     const lock = m.locked && !a.woke.has(m); if (e.poll || e.afterBlk || e.decl || e.after || e.obey || e.forO || e.anyBlk || (e.noBleed && a.k === 'bleed')) return false; if (lock ? !(e.onlyLocked || e.okLocked || e.wake) : e.onlyLocked || (e.wake && !e.int)) return false;
@@ -517,11 +538,11 @@ class Game {
   }
   // Tentativas de bloqueio
   async blocks(a) {
-    const who = a.dir ? [a.tp] : [...new Set([this.next(a.p), this.prev(a.p)])], far = this.anyM(a.p).filter(q => !who.includes(q) && (q.hand.some(h => h.c.modes.some(r => r.e.anyBlk)) || q.ready.some(m => m.e.anyBlk)));
+    const who = a.dir ? [a.tp] : [...new Set([this.next(a.p), this.prev(a.p)])], far = this.anyM(a.p).filter(q => !who.includes(q) && (q.hand.some(h => h.c.modes.some(r => r.e.anyBlk)) || q.ready.some(m => this.far(m, a))));
     for (const p of [...who, ...far]) {
       if (p === a.p || p.out) continue; const out = far.includes(p);
       for (let g = 0; g < 12; g++) {
-        const bs = p.ready.filter(b => this.mayBlock(b, a) && (!out || a.anyB.has(b) || b.e.anyBlk)), opts = bs.map(b => ({ k: 'block', m: b, ref: b.u, label: `Block with ${this.name(b)}`, sub: `intercept ${this.icept(b, a)} vs stealth ${a.stealth()}` }));
+        const bs = p.ready.filter(b => this.mayBlock(b, a) && (!out || a.anyB.has(b) || this.far(b, a))), opts = bs.map(b => ({ k: 'block', m: b, ref: b.u, label: `Block with ${this.name(b)}`, sub: `intercept ${this.icept(b, a)} vs stealth ${a.stealth()}` }));
         const lk = this.ready(p).filter(m => m.locked && !a.woke.has(m) && !a.failed.has(m)), wk = [];
         if (out) wk.push(...this.plays(p, 'R', this.ready(p).filter(m => this.mayBlock(m, a) && !a.anyB.has(m)), e => e.anyBlk));
         else {
@@ -540,9 +561,9 @@ class Game {
           if (o.tg) { if (e.forO.unl) t.locked = false; a.woke.add(t); a.int.set(t, (a.int.get(t) || 0) + (e.forO.n || 0)); continue; }
           a.woke.add(o.m); if (e.unl) { o.m.locked = false; } if (e.relock) a.relock.push(o.m); if (e.faB) a.fa.push(o.m); if (e.payI) o.m.payI = a; if (e.noS1) o.m.noS = 1; if (e.int) a.int.set(o.m, (a.int.get(o.m) || 0) + e.int); continue;
         }
-        const c = this.bcost(b, a); if (c) { this.blood(b, -c); this.log(`${this.name(b)} burns ${c} blood to attempt to block.`); }
+        const c = this.bcost(b, a); if (c) { this.blood(b, -c); this.log(`${this.name(b)} burns ${c} blood to attempt to block.`); } if (!b.fake) { const z = this.btax(b, a); if (z.life) { if (b.ally) b.blood -= z.life; else this.blood(b, -z.life); this.log(`${this.name(b)} burns ${z.life} to attempt to block.`); } for (let i = 0; i < z.lib; i++) p.ash.push(p.lib.pop()); }
         const r = await this.duel(a, b); if (a.end) return 'end'; if (r) { a.blocker = b; a.fa = a.fa.filter(x => x !== b); return 'blocked'; }
-        a.failed.add(b); this.log(`${this.name(b)} fails to block.`); if (a.lockF) b.locked = true;
+        a.failed.add(b); this.log(`${this.name(b)} fails to block.`); for (const x of [...this.srcs(a.m), ...(b.fake ? [] : this.srcs(b))]) await x.e.sc?.failB?.(this, x, b, a); if (a.lockF) b.locked = true;
       }
     }
     return 'ok';
@@ -552,7 +573,7 @@ class Game {
     for (let g = 0; g < 20; g++) {
       const s = a.stealth(), i = this.icept(b, a);
       if (i >= s) { // quem age precisa de stealth
-        const oth = this.ready(a.p).filter(x => x !== a.m), os = [...this.plays(a.p, 'AM', [a.m], (e, m, h) => !a.used.has(h.c.n) && !e.other && !e.after && !e.poll && !e.cx && e.ann !== 1 && !(e.onlyBleed && a.k !== 'bleed') && !(e.noBleed && a.k === 'bleed') && !(e.lim && a.lim) && !(e.oneT && m.onceA?.has(h.c.n)) && !(e.amF && !e.amF(this, a)) && (e.amS ? e.amS.w === 'blk' && (!e.amS.f || e.amS.f(this, a, m, b)) : e.st || (e.bint && (!e.bintY || b.ally || b.c.cap < a.m.c.cap)) || e.fail || (e.ifBlk && e.unl) || (e.noV && !b.ally))),
+        const oth = this.ready(a.p).filter(x => x !== a.m), os = [...this.plays(a.p, 'AM', [a.m], (e, m, h) => !a.used.has(h.c.n) && !e.other && !e.after && !e.poll && !e.cx && e.ann !== 1 && !(e.onlyBleed && a.k !== 'bleed') && !(e.noBleed && a.k === 'bleed') && !(e.lim && a.lim) && !(e.oneT && m.onceA?.has(h.c.n)) && !(e.amF && !e.amF(this, a)) && (e.amS ? e.amS.w === 'blk' && (!e.amS.f || e.amS.f(this, a, m, b)) : e.st || (e.bint && (!e.bintY || b.ally || this.cap(b) < this.cap(a.m))) || e.fail || (e.ifBlk && e.unl) || (e.noV && !b.ally))),
         ...this.plays(a.p, 'AM', oth, (e, m, h) => !a.used.has(h.c.n) && !m.locked && e.other && e.st), ...this.boosts(a.p, a.m, 'st', !a.dir)];
         const o = os.length ? await this.ask(a.p, { q: 'raiseSt', a, b, t: `${this.name(b)} blocks with intercept ${i} against stealth ${s}. Respond?`, opts: [...os, PASS('Accept the block')] }) : PASS();
         if (o.pass) { a.cand = null; return true; }
@@ -588,7 +609,7 @@ class Game {
   async bleedReact(a) {
     const p = a.tp; let wide = 0;
     for (let g = 0; g < 6; g++) {
-      const os = this.plays(p, 'R', this.ready(p), (e, m, h) => { const up = !m.locked || a.woke.has(m); if (e.poll || e.afterBlk || e.obey || e.forO || e.anyBlk) return false; if (e.bounce) return up && !(e.yng && ((a.m.ally && e.yng !== 'ally') || (!a.m.ally && a.m.c.cap >= m.c.cap))) && !(e.bto && (this.prev(p) !== a.p || this.alive().length < 3)) && this.alive().some(q => q !== p && q !== a.p) && !m.used.has(h.c.n + a.m.u + this.acted); if (e.reduce) return up && a.bleed() > 0 && !(e.yng && !a.m.ally && a.m.c.cap >= m.c.cap) && !m.used.has(h.c.n + a.m.u + this.acted); return e.wake && !up && !e.int && !wide && this.reactOK(e, m, a, p) && this.ready(p).length && !m.used.has(h.c.n + '*'); });
+      const os = this.plays(p, 'R', this.ready(p), (e, m, h) => { const up = !m.locked || a.woke.has(m); if (e.poll || e.afterBlk || e.obey || e.forO || e.anyBlk) return false; if (e.bounce) return up && !(e.yng && ((a.m.ally && e.yng !== 'ally') || (!a.m.ally && this.cap(a.m) >= this.cap(m)))) && !(e.bto && (this.prev(p) !== a.p || this.alive().length < 3)) && this.alive().some(q => q !== p && q !== a.p) && !m.used.has(h.c.n + a.m.u + this.acted); if (e.reduce) return up && a.bleed() > 0 && !(e.yng && !a.m.ally && this.cap(a.m) >= this.cap(m)) && !m.used.has(h.c.n + a.m.u + this.acted); return e.wake && !up && !e.int && !wide && this.reactOK(e, m, a, p) && this.ready(p).length && !m.used.has(h.c.n + '*'); });
       for (const x of [...this.ready(p), ...p.perms]) for (const z of x.e.sc?.redir?.(this, p, x, a) || []) os.push({ k: 'sc', ref: x.u, v: 1, ...z, label: `${x.c.n}: ${z.label}` });
       if (!p.ootUsed && p !== this.cur) for (const h of p.hand) { const r = h.c.modes.find(r => r.e.archon); if (r && a.bleed() >= r.e.archon && this.pays(p, null, h.c) && !os.some(o => o.h === h)) os.push({ k: 'play', h, r, e: r.e, m: null, ref: h.u, label: `${h.c.n}: burn ${this.name(a.m)}` }); }
       if (!os.length) return 'no';
@@ -604,7 +625,7 @@ class Game {
   }
   // ---------- resolução das ações
   async resolve(a) {
-    const { p, m, o, h, e, tm } = a, N = this.name(m), k = a.k, Z = o.act; if (h) { const [b, q] = this.cost(h.c, m, e); if (k !== 'polit' && !this.pays(p, m, h.c, 0, e)) { a.res = 'no'; return; } this.paid(m, h.c); this.blood(m, -b); this.pool(p, -q); } if (tm?.e?.tax && tm.ctrl !== p) this.pool(p, -tm.e.tax); if (Z?.bc) this.blood(m, -Z.bc); if (Z?.pc) this.pool(p, -Z.pc);
+    const { p, m, o, h, e, tm } = a, N = this.name(m), k = a.k, Z = o.act; if (h) { const [b, q] = this.cost(h.c, m, e); if (k !== 'polit' && !this.pays(p, m, h.c, 0, e)) { a.res = 'no'; return; } this.paid(m, h.c); this.blood(m, -b); this.pool(p, -q); } if (tm?.e?.tax && tm.ctrl !== p) this.pool(p, -tm.e.tax); if (Z?.bc) this.blood(m, -Z.bc); if (Z?.pc) this.pool(p, -Z.pc); if (o.ec) { if (m.blood < o.ec) { a.res = 'no'; return; } this.blood(m, -o.ec); }
     if (k === 'sc') { await Z.run(this, a, tm); await this.check(); }
     if (k === 'stealPool') { const n = Math.min(a.n, tm.pool); this.pool(tm, -n); this.pool(p, n); this.log(`${p.name} steals ${n} pool from ${tm.name}.`, 'bad'); }
     if (k === 'hunt') { const n = 1 + this.st(m, 'hunt'); this.blood(m, n); }
@@ -613,10 +634,10 @@ class Game {
       if (n > 0) {
         this.pool(a.tp, -n); p.stats.bleed += n; this.edge = a.noEdge ? null : p; this.log(`${a.tp.name} burns ${n} pool.${a.noEdge ? '' : ` ${p.name} has the Edge.`}`, 'bad'); this.ui?.onHit?.(a.tp, n);
         if (e.bleedDisc) for (let i = 0; i < e.bleedDisc && a.tp.hand.length; i++) this.toAsh(a.tp, await this.pickDisc(a.tp, 'Discard a card'), true);
-        if (e.onBlood) this.blood(m, e.onBlood); if (e.onLockT) { const x = await this.choose(a.tp, 'Propaganda: lock which of your minions?', this.ready(a.tp).filter(x => !x.locked), { v: x => -x.c.cap || -1 }); if (x) x.locked = true; }
+        if (e.onBlood) this.blood(m, e.onBlood); if (e.onLockT) { const x = await this.choose(a.tp, 'Propaganda: lock which of your minions?', this.ready(a.tp).filter(x => !x.locked), { v: x => -this.cap(x) || -1 }); if (x) x.locked = true; }
         if (e.onPool) this.pool(p, e.onPool); await this.check(); await this.refill(a.tp); if (e.onUnl) m.locked = false; if (e.onDraw) { for (let i = 0; i < e.onDraw; i++) this.draw1(p); await this.refill(p); }
-        if (e.onLock) { const x = await this.choose(p, 'Lock which minion?', this.ready(a.tp).filter(x => !x.locked), { v: x => this.st(x, 'int') + x.c.cap * .1 || 1, none: 'None' }); if (x) x.locked = true; } if (e.onUnc) { const u = await this.choose(p, 'Who gets 1 blood?', p.unc.filter(u => u.blood < u.c.cap), { v: u => u.blood }); if (u) u.blood++; }
-        if (e.onCor) { const x = await this.choose(p, 'Put a corruption counter on whom?', this.ready(a.tp), { v: x => -x.c.cap * .1 + 1 }); if (x) x.cor.set(p, (x.cor.get(p) || 0) + 1); }
+        if (e.onLock) { const x = await this.choose(p, 'Lock which minion?', this.ready(a.tp).filter(x => !x.locked), { v: x => this.st(x, 'int') + this.cap(x) * .1 || 1, none: 'None' }); if (x) x.locked = true; } if (e.onUnc) { const u = await this.choose(p, 'Who gets 1 blood?', p.unc.filter(u => u.blood < u.c.cap), { v: u => u.blood }); if (u) u.blood++; }
+        if (e.onCor) { const x = await this.choose(p, 'Put a corruption counter on whom?', this.ready(a.tp), { v: x => -this.cap(x) * .1 + 1 }); if (x) x.cor.set(p, (x.cor.get(p) || 0) + 1); }
         for (const x of [...this.scs('bled')]) await x.e.sc.bled(this, x, a, n);
       } else { a.res = 'no'; if (a.ecs && this.ok(m)) { if (m.ally) { if (--m.blood <= 0) this.burnMin(m); } else this.blood(m, -1); this.log(`Ecstasy: ${N} burns 1.`); } }
     }
@@ -626,9 +647,9 @@ class Game {
     if (k === 'diab' && tm.torpor && !tm.gone) await this.diablerie(m, tm);
     if (k === 'unc') tm.blood += a.n; if (k === 'gain') this.blood(m, a.n); if (k === 'pool') this.pool(p, a.n); if (k === 'drain') { this.pool(a.tp, -a.n); await this.check(); }
     if (k === 'self') { const x = this.attach(m, h, e, p); a.kept = true; await e.sc?.enter?.(this, p, x); } if (k === 'play') { const x = this.addPerm(p, h, e); a.kept = true; await e.sc?.enter?.(this, p, x); } if (e.unlA) m.locked = false;
-    if (k === 'equip') { this.gearUp(m, h, e, p); a.kept = true; } if (k === 'employ') { this.attach(m, h, e, p); a.kept = true; }
+    if (k === 'equip') { this.gearUp(m, h, e, p); a.kept = true; } if (k === 'employ') { const x = this.attach(m, h, e, p); if (x.life) x.life += this.startL(p, h.c, m); a.kept = true; await e.sc?.enter?.(this, p, x); }
     if (k === 'search') { p.lib = shuffle(p.lib.filter(x => x !== tm)); const [b, q] = this.cost(tm.c); if (this.pays(p, m, tm.c)) { this.blood(m, -b); this.pool(p, -q); this.gearUp(m, tm, tm.c.modes[0].e, p); } else p.lib.push(tm); }
-    if (k === 'recruit') { const x = this.mkMin(h, p, e, e.life || 1, true); x.fresh = !e.haste; if (!this.contest(p, x, 'ready')) p.ready.push(x); a.kept = true; await e.sc?.recruited?.(this, p, x, m); }
+    if (k === 'recruit') { const x = this.mkMin(h, p, e, (e.life || 1) + this.startL(p, h.c, m), true); x.fresh = !e.haste; if (!this.contest(p, x, 'ready')) p.ready.push(x); a.kept = true; await e.sc?.recruited?.(this, p, x, m); }
     if (k === 'move' && o.x.m) { o.x.m.att = o.x.m.att.filter(y => y !== o.x); o.x.m = m; m.att.push(o.x); }
     if (k === 'burn' || k === 'burnPerm') { const x = tm || o.x, c = x.p; this.log(`${x.c.n} is burned.`, 'bad'); this.drop(x); if (e.act?.pool) this.pool(c, -e.act.pool); }
     if (k === 'steal' || k === 'stealPerm') { const x = tm || o.x; if (x.m) { x.m.att = x.m.att.filter(y => y !== x); x.m = m; m.att.push(x); } else { x.p.perms = x.p.perms.filter(y => y !== x); x.p = p; p.perms.push(x); await x.e.sc?.enter?.(this, p, x); } }
@@ -636,13 +657,14 @@ class Game {
     if (k === 'fight') { if (!this.ok(tm)) { a.res = 'no'; return; } if (e.act?.lock) tm.locked = true; if (await this.obey(a, tm, false)) return; if (e.oMan) m.oM = 1; if (e.oPress) m.oPr = 1; if (e.strC) m.strC = e.strC; if (e.noCE) m.noCE = 1; await (e.act?.rev ? this.combat(tm, m, a) : this.combat(m, tm, a)); }
     if (k === 'polit') await this.referendum(p, m, e, h, a);
   }
+  startL(p, c, m) { let n = 0; for (const x of [...p.perms, ...this.ready(p)]) for (const z of x.e.startL || []) if (z.f(c, this, m, x)) n += z.n; return n; }
   gearUp(m, h, e, p) { const x = { u: h.u, h, c: h.c, e, p, m, n: e.start || 0, locked: false }; m.att.push(x); e.sc?.enter?.(this, p, x); if (e.uniq) for (const q of this.alive()) for (const y of q.ready) for (const z of y.att) if (z !== x && z.c.id === h.c.id) { this.log(`${h.c.n} is contested; the older copy is yielded.`, 'warn'); this.drop(z); } }
   async diablerie(m, v) {
-    this.log(`${this.name(m)} diablerizes ${this.name(v)}!`, 'big'); this.blood(m, v.blood); m.diabT = this.turnNo; const older = v.c.cap > m.c.cap, p = m.ctrl;
+    this.log(`${this.name(m)} diablerizes ${this.name(v)}!`, 'big'); this.blood(m, v.blood); m.diabT = this.turnNo; const older = this.cap(v) > this.cap(m), p = m.ctrl;
     for (const x of v.att.filter(x => x.c.ty.includes('Equipment'))) { v.att = v.att.filter(y => y !== x); x.m = m; m.att.push(x); }
     v.blood = 0; this.burnMin(v);
     if (older) { const l = [...p.lib, ...p.hand, ...p.ash].filter((h, i, a) => h.c.modes?.[0]?.e.disc && this.lv(m, h.c.modes[0].e.disc) < 2 && a.findIndex(y => y.c.id === h.c.id) === i); if (l.length) { const o = await this.ask(p, { q: 'disc', t: 'The victim was older: take a Discipline?', opts: [...l.map(h => ({ k: 'h', h, label: h.c.n })), PASS('No')] }); if (!o.pass) { for (const z of ['lib', 'hand', 'ash']) p[z] = p[z].filter(x => x !== o.h); shuffle(p.lib); this.attach(m, o.h, o.h.c.modes[0].e, p); } } }
-    await this.beat(900); if (m.gone) return; if (m.e.noBH || v.e.noBHv) { this.log('No blood hunt can be called.'); return; } await this.referendum(p, m, { pol: { t: 'hunt', m } }, null, null);
+    await this.beat(900); if (m.gone) return; for (const x of [...this.scs('diabd')]) await x.e.sc.diabd(this, x, m, v, older); if (m.gone) return; if ((typeof m.e.noBH === 'function' ? m.e.noBH(this, m) : m.e.noBH) || v.e.noBHv) { this.log('No blood hunt can be called.'); return; } await this.referendum(p, m, { pol: { t: 'hunt', m } }, null, null);
   }
   // ---------- política
   async terms(p, m, e) {
@@ -661,9 +683,9 @@ class Game {
     if (s.t === 'title') { const c = al.flatMap(q => this.ready(q)).filter(x => this.isClan(x, s.clan)), o = await this.ask(p, { q: 'titleTo', t: 'Who gets the title?', opts: c.map(x => ({ k: 'm', m: x, ref: x.u, label: x.c.n })) }); note = this.name(o.m); fx = { own: o.m.ctrl, run: h => { o.m.title = s.title; o.m.city = s.key.replace(/^prince of /, ''); if (h) { this.attach(o.m, h, {}, p); } this.titleClash(o.m); return true; } }; }
     if (s.t === 'perm') fx = { own: p, run: h => { this.addPerm(p, h, e); return true; } };
     if (s.t === 'exp' || s.t === 'banish') {
-      const c = al.filter(q => q !== p).flatMap(q => this.ready(q)).filter(x => s.t === 'exp' || (!x.ally && x.c.cap < m.c.cap)), pick = [];
+      const c = al.filter(q => q !== p).flatMap(q => this.ready(q)).filter(x => s.t === 'exp' || (!x.ally && this.cap(x) < this.cap(m))), pick = [];
       for (let i = 0; i < (s.t === 'exp' ? 2 : 1); i++) { const l = c.filter(x => !pick.includes(x)); if (!l.length) break; const o = await this.ask(p, { q: 'victim', t: 'Choose the target of the referendum', opts: l.map(x => ({ k: 'm', m: x, ref: x.u, label: x.c.n })) }); pick.push(o.m); }
-      note = pick.map(x => this.name(x)).join(' and '); fx = { bad: pick[0]?.ctrl, run: () => { for (const x of pick) if (s.t === 'exp') x.expT = this.turnNo; else if (!x.gone) { x.gone = true; x.ctrl.ready = x.ctrl.ready.filter(y => y !== x); x.own.unc.push({ u: x.u, c: x.c, blood: x.blood, att: x.att }); this.log(`${this.name(x)} returns to the uncontrolled region.`, 'bad'); } } };
+      note = pick.map(x => this.name(x)).join(' and '); fx = { bad: pick[0]?.ctrl, run: () => { for (const x of pick) if (s.t === 'exp') x.expT = this.turnNo; else if (!x.gone) { x.e.sc?.leave?.(this, x); x.gone = true; x.ctrl.ready = x.ctrl.ready.filter(y => y !== x); x.own.unc.push({ u: x.u, c: x.c, blood: x.blood, att: x.att }); this.log(`${this.name(x)} returns to the uncontrolled region.`, 'bad'); } } };
     }
     if (s.t === 'hunt') { note = this.name(s.m); fx = { bad: s.m.ctrl, run: () => this.burnMin(s.m) }; }
     return { d, note, fx };
@@ -672,7 +694,8 @@ class Game {
   async refWin(V, w, a) {
     for (const q of this.order(V.p)) for (let i = 0; i < 4 && !V.cancel; i++) {
       const os = this.plays(q, q === V.p ? 'AM' : 'R', q === V.p ? [V.m] : this.ready(q).filter(x => !x.locked || a?.woke.has(x)), (e, x, h) => e.rf?.w === w && !(e.rf.f && !e.rf.f(this, V, q, x)) && !x.used.has(h.c.n + 'v' + this.acted)).map(o => ({ ...o, v: (typeof o.e.rf.v === 'function' ? o.e.rf.v(this, V, q, o.m) : o.e.rf.v) - Bot.cost(this, o) }));
-      if (!os.length) break; const o = await this.ask(q, { q: 'sc', V, t: w === 'pre' ? `${V.title}: play something before the votes?` : `${V.title}: ${V.f} for, ${V.c} against. Play something?`, opts: [...os, PASS()] }); if (o.pass) break;
+      if (w === 'post') for (const x of [...this.ready(q), ...q.perms]) for (const z of x.e.sc?.vpost?.(this, V, q, x, a) || []) os.push({ k: 'sc', ref: x.u, v: 1, ...z, label: `${x.c.n}: ${z.label}` });
+      if (!os.length) break; const o = await this.ask(q, { q: 'sc', V, t: w === 'pre' ? `${V.title}: play something before the votes?` : `${V.title}: ${V.f} for, ${V.c} against. Play something?`, opts: [...os, PASS()] }); if (o.pass) break; if (o.k === 'sc') { await o.run(); await this.refill(q); continue; }
       o.m.used.add(o.h.c.n + 'v' + this.acted); const r = o.e.rf; await this.use(q, o); if (!o.cx) await r.run(this, V, q, o.m, o.h);
     }
   }
@@ -683,24 +706,24 @@ class Game {
     if (!hunt) for (const q of this.alive()) if (q !== p) {
       const ds = this.plays(q, 'R', this.ready(q).filter(x => !x.locked || a?.woke.has(x)), e2 => e2.delay); if (!ds.length) continue;
       const o = await this.ask(q, { q: 'delay', V, t: `Cancel the referendum of ${V.title}?`, opts: [...ds, PASS('Let them vote')] }); if (o.pass) continue;
-      await this.use(q, o); if (o.cx) continue; m.locked = false; if (h) { p.hand.push(h); p.polBan.add(h.c.n); } if (a) { a.kept = true; a.res = 'no'; } this.ref = null; this.log('The referendum is canceled.', 'bad'); await this.refill(p); return;
+      await this.use(q, o); if (o.cx) continue; m.locked = false; if (h) { p.hand.push(h); p.polBan.add(h.c.n); } if (a) { a.kept = true; a.res = 'no'; } this.ref = null; this.log('The referendum is canceled.', 'bad'); this.canceled(m, q); await this.refill(p); return;
     }
     const pills = []; if (!hunt) for (const q of this.alive()) if (q !== p) { const os = this.plays(q, 'R', this.ready(q).filter(x => !x.locked || a?.woke.has(x)), e2 => e2.pill); if (!os.length) continue; const o = await this.ask(q, { q: 'delay', V, t: `Make ${p.name} lose the same as you in this referendum?`, opts: [...os, PASS('No')] }); if (o.pass) continue; await this.use(q, o); if (!o.cx) pills.push([q, q.pool]); }
     if (!hunt && h) V.f += 1; if (hunt && m.e.bhV) V.c += m.e.bhV; const cardUsed = new Set(hunt || !h ? [] : [p]); Object.assign(V, { cast: new Map(), yes: new Set(), tally: [], rt: e.rt }); await this.beat(800); if (!hunt) await this.refWin(V, 'pre', a); for (const x of [...this.scs('poll')]) await x.e.sc.poll(this, x, V); const vtax = !hunt && m.e.vtax || 0, vt = x => Math.max(0, this.votes(x) + this.st(x, 'votes') + (x.tv || 0));
     for (const q of this.order(p)) {
-      const vs = s => this.ready(q).filter(x => x.expT !== this.turnNo && !V.abst.has(x) && !V.ban?.(x) && !(s < 0 && vtax && x.blood < vtax)), vmul = () => (this.ready(q).some(x => x.e.vmul) ? 2 : 1);
+      const vs = s => this.ready(q).filter(x => x.expT !== this.turnNo && !V.abst.has(x) && !V.ban?.(x) && !(s < 0 && (x.e.noAgn?.(this, V, x) || (vtax && x.blood < vtax)))), vmul = () => (this.ready(q).some(x => x.e.vmul) ? 2 : 1);
       const mine = s => { this.vside = s; const r = vs(s).reduce((s, x) => s + vt(x), 0) * vmul(); this.vside = 0; return r; }, mineC = s => mine(s) + (e.clanVote ? this.ready(q).filter(x => this.isClan(x, e.clanVote[0])).length * e.clanVote[1] : 0);
       let cast = false, side = 0; const add = (n, s) => { if (s > 0) { V.f += n; V.yes.add(q); } else V.c += n; if (s > 0 || s < 0) q.stats.votes += n; };
       for (let g = 0; g < 12; g++) {
         const os = []; if (!cast) for (const s of [1, -1]) { const n = mineC(s); if (n) os.push({ k: 'for', s, n, label: `${n} ${s > 0 ? 'for' : 'against'}` }); }
-        for (const x of vs(1)) for (const y of x.e.pay || []) if (y.k === 'votes' && this.payOK(q, x, y)) for (const s of side ? [side] : [1, -1]) os.push({ k: 'vpay', pay: y, by: x, s, n: y.n * vmul(), ref: x.u, label: `${this.payLb(x, y)} ${s > 0 ? 'for' : 'against'}` });
-        if (this.edge === q) os.push({ k: 'edge', s: 1, n: 1, label: 'Burn the Edge: 1 for' }, { k: 'edge', s: -1, n: 1, label: 'Burn the Edge: 1 against' });
-        if (!cardUsed.has(q)) { const pc = q.hand.find(x => x.c.ty.includes('Political Action')); if (pc) for (const s of [1, -1]) os.push({ k: 'burn', s, n: 1, h: pc, ref: pc.u, label: `Burn ${pc.c.n}: 1 ${s > 0 ? 'for' : 'against'}` }); }
+        for (const x of vs(1)) for (const y of x.e.pay || []) if (y.k === 'votes' && this.payOK(q, x, y)) for (const s of side ? [side] : [1, -1]) if (!(s < 0 && x.e.noAgn?.(this, V, x))) os.push({ k: 'vpay', pay: y, by: x, s, n: y.n * vmul(), ref: x.u, label: `${this.payLb(x, y)} ${s > 0 ? 'for' : 'against'}` });
+        const xv = k => this.ready(q).reduce((s, x) => s + (x.e[k] || 0), 1); if (this.edge === q) { const n = xv('edgeV'); os.push({ k: 'edge', s: 1, n, label: `Burn the Edge: ${n} for` }, { k: 'edge', s: -1, n, label: `Burn the Edge: ${n} against` }); }
+        if (!cardUsed.has(q)) { const pc = q.hand.find(x => x.c.ty.includes('Political Action')); if (pc) for (const s of [1, -1]) os.push({ k: 'burn', s, n: xv('cardV'), h: pc, ref: pc.u, label: `Burn ${pc.c.n}: ${xv('cardV')} ${s > 0 ? 'for' : 'against'}` }); }
         if (!hunt) { const k = q === p ? 'AM' : 'R'; for (const c of this.plays(q, k, q === p ? [m] : this.ready(q).filter(x => !x.locked || a?.woke.has(x)), (e2, x, h2) => e2.votes && (e2.poll || !e2.onlyBleed) && !e2.after && !x.used.has(h2.c.n + 'v' + this.acted))) for (const s of side ? [side] : [1, -1]) os.push({ ...c, s, n: c.e.votes, label: `${c.label} ${s > 0 ? 'for' : 'against'}` }); }
-        for (const x of q.perms) if (!x.locked) for (const l of x.e.loc || []) if (l.k === 'votes') { if ((l.pc && q.pool <= l.pc + 1) || (l.f && !l.f(this, q, x))) continue; const n = l.all ? x.n : l.each ? this.ready(q).filter(y => this.isClan(y, l.each)).length * l.n : l.n; if (n) for (const s of side ? [side] : [1, -1]) os.push({ k: 'loc', x, s, n, ref: x.u, label: `${x.c.n}: ${n} ${s > 0 ? 'for' : 'against'}` }); }
+        for (const x of [...q.perms, ...vs(1)]) if (!x.locked) for (const l of x.e.loc || []) if (l.k === 'votes') { if ((l.pc && q.pool <= l.pc + 1) || (l.f && !l.f(this, q, x))) continue; const n = l.all ? x.n : l.each ? this.ready(q).filter(y => this.isClan(y, l.each)).length * l.n : l.n; if (n) for (const s of side ? [side] : [1, -1]) os.push({ k: 'loc', x, s, n, ref: x.u, label: `${x.c.n}: ${n} ${s > 0 ? 'for' : 'against'}` }); }
         if (!os.length) break;
         const o = await this.ask(q, { q: 'vote', V, side, t: `${V.title}: ${V.f} for, ${V.c} against`, opts: [...os, PASS('End voting')] }); if (o.pass) break; side = side || o.s; if (o.s < 0) V.noP.add(q);
-        if (o.k === 'for') { cast = true; this.vside = o.s; for (const x of vs(o.s)) { const n = vt(x) * vmul() + (e.clanVote && this.isClan(x, e.clanVote[0]) ? e.clanVote[1] : 0); if (n) V.cast.set(x, n * o.s); } this.vside = 0; if (o.s < 0) for (const x of vs(-1)) if (vt(x)) { V.no.push(x); if (vtax) this.blood(x, -vtax); } } if (o.k === 'vpay') { const k = o.n; await this.spend(o.by, o); o.n = k; } if (o.k === 'edge') { this.edge = null; V.edge = 1; } if (o.k === 'burn') { this.toAsh(q, o.h); cardUsed.add(q); await this.refill(q); } if (o.k === 'loc') { const l = o.x.e.loc.find(l => l.k === 'votes'); o.x.locked = true; if (l.pc) this.pool(q, -l.pc); if (l.all && !l.keep) o.x.n = 0; } if (o.k === 'play') { o.m.used.add(o.h.c.n + 'v' + this.acted); await this.use(q, o); if (o.cx) continue; }
+        if (o.k === 'for') { cast = true; this.vside = o.s; for (const x of vs(o.s)) { const n = vt(x) * vmul() + (e.clanVote && this.isClan(x, e.clanVote[0]) ? e.clanVote[1] : 0); if (n) V.cast.set(x, n * o.s); } this.vside = 0; if (o.s < 0) for (const x of vs(-1)) if (vt(x)) { V.no.push(x); if (vtax) this.blood(x, -vtax); } } if (o.k === 'vpay') { const k = o.n; await this.spend(o.by, o); o.n = k; } if (o.k === 'edge') { this.edge = null; V.edge = 1; for (const x of [...this.scs('edgeVote')]) x.e.sc.edgeVote(this, x, q); } if (o.k === 'burn') { this.toAsh(q, o.h); cardUsed.add(q); await this.refill(q); } if (o.k === 'loc') { const l = o.x.e.loc.find(l => l.k === 'votes'); o.x.locked = true; if (l.pc) this.pool(q, -l.pc); if (l.all && !l.keep) o.x.n = 0; } if (o.k === 'play') { o.m.used.add(o.h.c.n + 'v' + this.acted); await this.use(q, o); if (o.cx) continue; }
         add(o.n, o.s); this.log(`${q.name}: ${o.n} ${o.s > 0 ? 'for' : 'against'}.`); await this.beat(350);
       }
     }
@@ -708,13 +731,13 @@ class Game {
     if (V.cancel) { this.ref = null; if (h) { p.hand.push(h); if (a) a.kept = true; } if (a) a.res = 'no'; this.log('The referendum is canceled.', 'bad'); await this.refill(p); return; }
     const pass = V.f > V.c && !V.fail; this.log(`${pass ? 'The referendum passes' : 'The referendum fails'}: ${V.f} a ${V.c}.`, pass ? 'good' : 'bad'); this.ref = null;
     if (a) { a.passed = pass; a.margin = V.f - V.c; }
-    for (const x of pills) x[1] = x[0].pool; if (pass) { if (t.run) await t.run(h); else for (const [q, n] of t.d) if (!q.out) this.pool(q, n); if (t.fx && (await t.fx.run(h)) === true && a) a.kept = true; } for (const f of V.tally) await f(pass); if (pass) for (const [q, n] of pills) if (q.pool < n) { this.pool(p, q.pool - n); this.log(`Poison Pill: ${p.name} burns ${n - q.pool} pool.`, 'bad'); } if (!hunt) for (const x of [...this.scs('refd')]) await x.e.sc.refd(this, x, { p, m, pass, no: V.no, noP: V.noP }); await this.beat(900); await this.check();
+    for (const x of pills) x[1] = x[0].pool; if (pass) { if (t.run) await t.run(h); else for (const [q, n] of t.d) if (!q.out) this.pool(q, n); if (t.fx && (await t.fx.run(h)) === true && a) a.kept = true; } for (const f of V.tally) await f(pass); if (pass) for (const [q, n] of pills) if (q.pool < n) { this.pool(p, q.pool - n); this.log(`Poison Pill: ${p.name} burns ${n - q.pool} pool.`, 'bad'); } if (!hunt) for (const x of [...this.scs('refd')]) await x.e.sc.refd(this, x, { p, m, pass, no: V.no, noP: V.noP, V }); if (!hunt) for (const q of this.alive()) for (const x of q.ready) if (x.torpor && x.e.sc?.refdT) await x.e.sc.refdT(this, x, { p, m, pass, V }); await this.beat(900); await this.check();
   }
   // ---------- combate
   async combat(A, B, a) {
     if (!this.ok(A) || !this.ok(B)) return; if (A.ctrl.wd || B.ctrl.wd) return;
-    const mk = (m, o) => ({ m, p: m.ctrl, opp: null, once: new Set(), env: 0, oM: m.oM ? 1 : 0, oP: m.oPr ? 1 : 0, pv: m.oPrev || 0, cu: new Set(), noEq: m.noEq, ce1: m.ceR, pvc: m.e.pround || 0, str: m.strC || 0, xs: [], dealt: 0 }), S = [mk(A), mk(B)]; S[0].opp = S[1]; S[1].opp = S[0]; if (A.noCE) S[1].noCE = 1; for (const s of S) if (s.opp.m.e.foeOp && !s.m.ally && this.cap(s.m) > this.cap(s.opp.m)) s[s.opp.m.e.foeOp === 'press' ? 'oP' : 'oM']++; for (const s of S) { s.m.oM = s.m.oPr = s.m.noEq = s.m.ceR = s.m.noCE = 0; s.m.oPrev = 0; for (const x of this.cs(s)) if (x.e.pcomb) s.pv += x.e.pcomb; }
-    const C = this.cb = { S, r: 0, range: 'close', on: true, a, noS: A.noS || B.noS, allA: A.allA, fin: [] }; this.log(`Combat: ${this.name(A)} against ${this.name(B)}.`, 'act'); for (const s of S) { const i = s.m.e.cbIn; if (i?.b) this.blood(s.m, i.b); if (i?.d && s.p.hand.length) { this.toAsh(s.p, s.p.hand[rnd() * s.p.hand.length | 0], true); await this.refill(s.p); } } await this.beat(800);
+    const mk = (m, o) => ({ m, p: m.ctrl, opp: null, once: new Set(), env: 0, oM: m.oM ? 1 : 0, oP: m.oPr ? 1 : 0, pv: m.oPrev || 0, cu: new Set(), noEq: m.noEq, ce1: m.ceR, pvc: m.e.pround || 0, str: m.strC || 0, xs: [], dealt: 0 }), S = [mk(A), mk(B)]; S[0].opp = S[1]; S[1].opp = S[0]; if (A.noCE) S[1].noCE = 1; for (const s of S) { s.noPr = s.m.e.noPrs || s.opp.m.e.foeNoPr || 0; s.noMan = s.m.e.noManTo || 0; if (s.opp.m.e.foeNoMan?.(this, s.m)) s.noMan = s.opp.m.e.foeNoMan.to; s.pvN = 0; for (const x of this.srcs(s.m)) if (x.e.pcombN) s.pvN += x.e.pcombN; } for (const s of S) if (s.opp.m.e.foeOp && !s.m.ally && this.cap(s.m) > this.cap(s.opp.m)) s[s.opp.m.e.foeOp === 'press' ? 'oP' : 'oM']++; for (const s of S) { s.m.oM = s.m.oPr = s.m.noEq = s.m.ceR = s.m.noCE = 0; s.m.oPrev = 0; for (const x of this.cs(s)) if (x.e.pcomb) s.pv += x.e.pcomb; }
+    const C = this.cb = { S, r: 0, range: 'close', on: true, a, noS: A.noS || B.noS, allA: A.allA, fin: [], id: ++this.uid }; this.log(`Combat: ${this.name(A)} against ${this.name(B)}.`, 'act'); for (const s of S) { const i = s.m.e.cbIn; if (i?.b) this.blood(s.m, i.b); if (i?.d && s.p.hand.length) { this.toAsh(s.p, s.p.hand[rnd() * s.p.hand.length | 0], true); await this.refill(s.p); } } await this.beat(800);
     const live = () => C.on && S.every(s => this.ok(s.m)); let keep = false;
     const win = async (s, q, t, test, extra = []) => {
       const o = await this.ask(s.p, { q, C, s, t, opts: [...this.plays(s.p, 'C', [s.m], (e, m, h) => !e.cx && !(e.one && s.cu.has(h.c.n)) && !(e.range && e.range !== C.range && q !== 'pre' && q !== 'man') && !(e.r2 && C.r < 2) && !(e.r1 && C.r > 1) && (e.cS ? e.cS.w === q && (!e.cS.f || e.cS.f(this, C, s)) : test(e, h))), ...extra, PASS()] }); if (o.pass) return null;
@@ -723,18 +746,18 @@ class Game {
     const exs = (s, k) => { const r = []; for (const x of this.scs(k)) if ((x.ctrl || x.m?.ctrl || x.p) === s.p) for (const z of x.e.sc[k](this, C, s, x) || []) r.push({ k: 'sc', ref: x.u, v: 1, ...z, label: `${x.c.n}: ${z.label}` }); return r; };
     const boost = (s, e) => { if (e.setStr) s.str += Math.max(0, e.setStr - this.str(s.m) - s.str); if (e.str) { if (e.rnd) s.rs += e.str; else s.str += e.str; } if (e.env) s.env = Math.max(s.env, e.env); if (e.aggH) s.agg = 1; if (e.oPress) s.oP++; if (e.oMan) s.oM++; if (e.cgain) this.blood(s.m, e.cgain); if (e.pvEach) { s.pvc = (s.pvc || 0) + e.pvEach; s.pvr += e.pvEach; } };
     while (C.on && C.r < 12) {
-      C.r++; C.range = 'close'; C.grap = false; C.addl = [0, 0]; for (const s of S) { s.rs = 0; s.agg = s.aggC ? 1 : 0; s.pvr = s.pvc || 0; s.nAg = s.fsr = s.ndr = 0; s.lost = 0; s.dealt = 0; s.noP = 0; s.xs = []; s.strike = null; s.prevAll = false; s.mbl = 0; for (const x of this.cs(s)) if (x.e.aggH) s.agg = 1; s.cu = new Set([...s.cu].filter(n => DB.names.get(norm(n))?.[0]?.x.includes('each combat'))); }
+      C.r++; C.pr = C.range; C.range = 'close'; C.setR = 0; for (const s of S) { s.ph = s.hurt || 0; s.hurt = 0; s.pdR = s.dmR || 0; s.dmR = 0; s.pvrN = 0; for (const x of this.srcs(s.m)) if (x.e.proundN) s.pvrN += x.e.proundN; s.fsN = 0; s.addOnly = null; } C.grap = false; C.addl = [0, 0]; for (const s of S) { s.rs = 0; s.agg = s.aggC ? 1 : 0; s.pvr = s.pvc || 0; s.nAg = s.fsr = s.ndr = 0; s.lost = 0; s.dealt = 0; s.noP = 0; s.xs = []; s.strike = null; s.prevAll = false; s.mbl = 0; for (const x of this.cs(s)) if (x.e.aggH) s.agg = 1; s.cu = new Set([...s.cu].filter(n => DB.names.get(norm(n))?.[0]?.x.includes('each combat'))); }
       if (C.r > 1) this.log(`Round ${C.r}.`);
-      C.ph = 'pre'; await this.beat(250);
+      C.ph = 'pre'; await this.beat(250); for (const x of [...this.scs('preX')]) if (live()) await x.e.sc.preX(this, C, x, S.find(s => s.m === (x.m || x))); if (!live()) break;
       for (const s of S) for (let i = 0; i < 4 && live(); i++) { const o = await win(s, 'pre', 'Before range: play a combat card?', e => (e.pre || (e.str && !e.strike && !e.bstr)) && (e.env || e.str || e.setStr || e.aggH), exs(s, 'pre')); if (!o) break; boost(s, o.e || {}); }
       if (!live()) break;
       if (C.r === 1 && a?.blocker === B && this.cs(S[1]).some(x => x.e.sniper) && !keep && await this.choose(B.ctrl, 'Sniper Rifle: start at long range?', ['Yes'], { v: () => 3, none: 'No' })) { keep = true; C.range = 'long'; S[1].must = 1; this.log(`${this.name(B)} opens fire from afar.`); }
       C.ph = 'range'; await this.beat(250);
-      if (!keep) {
+      if (!keep && !C.setR) {
         let last = null, i = 0, pass = 0;
         while (pass < 2 && live()) {
           const s = S[i]; i ^= 1; if (last === s || s.noMan === (C.range === 'close' ? 'long' : 'close')) { pass++; continue; }
-          const ex = []; if (s.oM) ex.push({ k: 'oM', label: 'Optional maneuver' }); for (const x of this.cs(s)) if (x.e.oMan && !(x.e.oMan === 2 && C.r > 1) && !(x.e.oMan === 3 && !(C.r === 1 && a?.k === 'fight' && a.m === x)) && !s.once.has(x)) ex.push({ k: 'xM', x, ref: s.m.u, label: `Maneuver with ${x.c.n}` });
+          const ex = []; if (s.oM) ex.push({ k: 'oM', label: 'Optional maneuver' }); for (const x of this.cs(s)) if (x.e.oMan && !(x.e.oManF && !x.e.oManF(this, s.m, s.opp.m)) && !(x.e.oMan === 2 && C.r > 1) && !(x.e.oMan === 3 && !(C.r === 1 && a?.k === 'fight' && a.m === x)) && !s.once.has(x)) ex.push({ k: 'xM', x, ref: s.m.u, label: `Maneuver with ${x.c.n}` });
           const o = await win(s, 'man', `${C.range === 'close' ? 'Close' : 'Long'} range. Maneuver?`, e => e.man && !(e.manTo && e.manTo === C.range), ex); if (!o) { pass++; continue; } if (o.cx) { i ^= 1; continue; }
           pass = 0; last = s; C.range = C.range === 'close' ? 'long' : 'close'; if (o.k === 'oM') s.oM--; if (o.k === 'xM') s.once.add(o.x); if (o.k === 'play') { if (o.e.oPress) s.oP++; if (o.e.pvR) s.pv += o.e.pvR; } this.log(`${this.name(s.m)} maneuvers: ${C.range === 'close' ? 'Close' : 'Long'} range.`); await this.beat(400);
         }
@@ -744,28 +767,28 @@ class Game {
       for (const s of S) s.strike = live() ? await this.strike(C, s) : null;
       if (live()) await this.hit(C, S, true);
       // golpes adicionais (uma fonte por rodada)
-      if (live()) { const n = []; for (const s of S) { if (s.strike?.both) { n.push(0); continue; } let k = s.strike?.addl || 0; const oa = this.cs(s).find(x => x.e.oAddl && !s.once.has('oa')); if (!k && oa) { k = 1; s.once.add('oa'); } if (!k) { const o = await win(s, 'addl', 'Play an additional strike?', e => e.addl && !e.strike && !e.nolim); if (o) k = o.e.addl || 0; } const o = await win(s, 'addl', 'Play an additional strike?', e => e.nolim); if (o) k += o.e.addl || 0; n.push(k); } for (let i = 0; i < Math.max(...n) && live(); i++) { const fx = S.map(s => s.strike?.addlS); for (const j of [0, 1]) S[j].strike = i < n[j] ? (fx[j] ? { hand: fx[j].hand, addlS: fx[j] } : await this.strike(C, S[j], true)) : null; await this.hit(C, S, false); } }
+      if (live()) { const n = []; for (const s of S) { if (s.strike?.both) { n.push(0); continue; } let k = s.strike?.addl || 0; const oa = this.cs(s).find(x => x.e.oAddl && !s.once.has('oa')); if (!k && oa) { k = 1; s.once.add('oa'); } let k2 = 0; for (const x of this.cs(s)) for (const z of x.e.addlA || []) if (live() && !(k && !z.nolim) && !(z.r1 && C.r > 1) && !(z.f && !z.f(this, C, s, x)) && !(z.c && (s.m.blood < z.c + (s.m.ally ? 1 : 0))) && !this.zUsed(s.m, z, C)) { if (z.c || z.card) { const pw = Bot.power(this, s, C.range === 'long'), y = await this.choose(s.p, `${x.c.n}: ${z.how || `burn ${z.c} blood for`} an additional strike?`, ['Additional strike'], { v: () => (s.m.blood > (z.c || 0) ? pw * 1.1 - (z.c || 1) * .9 - .2 : -1), none: 'No' }); if (!y) continue; if (z.pay && await z.pay(this, s, x) === false) continue; if (s.m.ally) s.m.blood -= z.c || 0; else this.blood(s.m, -(z.c || 0)); } this.zUse(s.m, z, C); if (z.only) s.addOnly = S => z.only(S, s); if (z.nolim) k2 += z.n || 1; else k = z.n || 1; } if (!k) { const o = await win(s, 'addl', 'Play an additional strike?', e => e.addl && !e.strike && !e.nolim); if (o) k = o.e.addl || 0; } const o = await win(s, 'addl', 'Play an additional strike?', e => e.nolim); if (o) k += o.e.addl || 0; n.push(k + k2); } for (let i = 0; i < Math.max(...n) && live(); i++) { const fx = S.map(s => s.strike?.addlS); for (const j of [0, 1]) S[j].strike = i < n[j] ? (fx[j] ? { hand: fx[j].hand, addlS: fx[j] } : await this.strike(C, S[j], true)) : null; await this.hit(C, S, false); } }
       for (const s of S) if (this.ok(s.m) && !s.m.ally) { const o = await win(s, 'eor', 'End of round: use a card?', e => e.taste && s.opp.lost > 0); if (o && o.e.taste) { this.blood(s.m, s.opp.lost); this.log(`${this.name(s.m)} regains ${s.opp.lost} blood.`, 'good'); } }
       if (!live()) break;
       C.ph = 'press'; await this.beat(250); let cont = false, i = 0, pass = 0, last = null;
       if (C.trap > 0) { C.trap--; cont = true; this.log('Trap holds the combatants for another round.'); }
-      while (pass < 2) { const s = S[i]; i ^= 1; if (last === s || s.noP || s.noPr === (cont ? 'end' : 'cont')) { pass++; continue; } const ex = []; if (s.oP) ex.push({ k: 'oP', label: cont ? 'Press: end combat' : 'Press: continue combat' }); for (const x of this.cs(s)) if (x.e.oPress && !s.once.has(x)) ex.push({ k: 'xP', x, label: `Press with ${x.c.n}` }); C.cont = cont; ex.push(...exs(s, 'prs')); const o = await win(s, 'press', cont ? 'Combat is about to continue. End it?' : 'Combat is about to end. Continue it?', e => e.press && !(e.press === 'cont' && cont) && !(e.press === 'end' && !cont), ex); if (!o) { pass++; continue; } if (o.cx) { i ^= 1; continue; } pass = 0; last = s; cont = !cont; if (o.k === 'oP') s.oP--; if (o.k === 'xP') s.once.add(o.x); this.log(`${this.name(s.m)} presses.`); }
+      while (pass < 2) { const s = S[i]; i ^= 1; if (last === s || s.noP || s.noPr === (cont ? 'end' : 'cont')) { pass++; continue; } const ex = []; if (s.oP) ex.push({ k: 'oP', label: cont ? 'Press: end combat' : 'Press: continue combat' }); for (const x of this.cs(s)) if (x.e.oPress && !(x.e.oPressF && !x.e.oPressF(this, s.m, s.opp.m)) && !(x.e.oPressC && cont) && !s.once.has(x)) ex.push({ k: 'xP', x, label: `Press with ${x.c.n}` }); C.cont = cont; ex.push(...exs(s, 'prs')); const o = await win(s, 'press', cont ? 'Combat is about to continue. End it?' : 'Combat is about to end. Continue it?', e => e.press && !(e.press === 'cont' && cont) && !(e.press === 'end' && !cont), ex); if (!o) { pass++; continue; } if (o.cx) { i ^= 1; continue; } pass = 0; last = s; cont = !cont; if (o.k === 'oP') s.oP--; if (o.k === 'xP') s.once.add(o.x); this.log(`${this.name(s.m)} presses.`); if (cont) for (const x of this.srcs(s.opp.m)) await x.e.sc?.pressed?.(this, x, C, s); }
       if (!cont) break; if (S.some(s => s.keep)) keep = true; for (const s of S) s.keep = false;
     }
     for (const s of S) if (this.ok(s.m)) { const o = await win(s, S.every(x => this.ok(x.m)) ? 'psy' : 'post', 'Combat is about to end: play a card?', () => false); if (o && C.again) { this.cb = null; this.log('A new combat begins!', 'big'); await this.check(); return this.combat(A, B, a); } }
-    for (const f of C.fin) await f(); this.cb = null; this.log('Combat ends.'); for (const x of [...this.scs('fought')]) await x.e.sc.fought(this, x, C); await this.check();
+    for (const f of C.fin) await f(); this.cb = null; this.log('Combat ends.'); for (const x of [...this.scs('fought')]) await x.e.sc.fought(this, x, C); await this.check(); if (A.gone && A.e.sc?.foughtD) await A.e.sc.foughtD(this, A, C, B); if (B.gone && B.e.sc?.foughtD) await B.e.sc.foughtD(this, B, C, A); for (const s of S) if (this.ok(A) && this.ok(B)) for (const x of this.srcs(s.m)) if (await x.e.sc?.again?.(this, x, C, s.opp.m)) { this.log('A new combat begins!', 'big'); return this.combat(A, B, a); }
     if (a && a.m === A && C.mist === A && a.res === 'blk' && this.ok(A) && A.blood > 0 && !a.misted) { const y = await this.choose(A.ctrl, 'Form of Mist: burn 1 blood to continue the action?', ['Continue'], { v: () => (A.blood > 1 ? 3 : -1), none: 'No' }); if (y) { this.blood(A, -1); a.cont = a.misted = 1; } } await this.beat(500);
   }
-  cs(s) { return this.srcs(s.m).filter(x => !(s.noEq && x.c.ty.includes('Equipment')) && !(x !== s.m && this.mute(x, s.opp?.m))); }
+  cs(s) { return this.srcs(s.m).filter(x => !(s.noEq && x.c.ty.includes('Equipment')) && !(x !== s.m && s.opp?.m.e.noWpn && /\bweapon\b/i.test(x.c.x)) && !(x !== s.m && s.m.e.noWpn1 && /\bweapon\b/i.test(x.c.x)) && !(x !== s.m && this.mute(x, s.opp?.m))); }
   strikes(C, s, addl) {
     const o = [], m = s.m, cl = C.range === 'close';
     if (C.noS && C.r === 1) return [{ k: 'hand', S: { none: 1 }, label: 'No strike this round' }];
     if (s.must && C.r === 1 && !addl) { for (const x of this.cs(s)) if (x.e.sniper) return [{ k: 'wpn', S: x.e.strike, x, label: `${x.c.n}: ${strikeName(x.e.strike)}` }]; }
-    if (cl) o.push({ k: 'hand', S: { hand: 0, fs: m.e.fsH }, label: `Hand strike (${this.str(m) + s.str + s.rs})` }); else o.push({ k: 'hand', S: { none: 1 }, label: 'No ranged strike' });
-    const good = S => (S.ce ? !(s.noCE && C.r === 1) && !s.opp.m.e.noCEf?.(m) : S.dodge || (S.lo ? !cl : S.r || cl)), gr = S => !C.grap || (S.hand !== undefined && !S.wpn && !S.both);
-    for (const x of this.cs(s)) for (const S of [x.e.strike, x.e.strike2, x.e.strike3]) if (S && good(S) && gr(S) && !(S.c && (m.ally || m.blood < S.c)) && !((S.ce || S.dodge || S.o1) && s.once.has(S))) o.push({ k: 'wpn', S, x, label: `${x.c.n}: ${strikeName(S)}` });
+    if (cl && !(m.e.onlyS && !m.e.onlyS(this, s.opp.m, { hand: 0 }))) o.push({ k: 'hand', S: { hand: 0, fs: m.e.fsH }, label: `Hand strike (${this.str(m) + s.str + s.rs})` }); else o.push({ k: 'hand', S: { none: 1 }, label: cl ? 'No strike' : 'No ranged strike' });
+    const bar = S => (S.dodge && s.opp.m.e.noDg?.(this, C, s)) || (s.m.e.onlyS && !s.m.e.onlyS(this, s.opp.m, S)) || (addl && s.addOnly && !s.addOnly(S)) || (S.oR && s.once.has(S.oR + '/' + C.r)), good = S => !bar(S) && (S.ce ? !(s.noCE && C.r === 1) && !s.opp.m.e.noCEf?.(m) : S.dodge || (S.lo ? !cl : S.r || cl)), gr = S => !C.grap || (S.hand !== undefined && !S.wpn && !S.both);
+    for (const x of this.cs(s)) for (const S of [x.e.strike, x.e.strike2, x.e.strike3, ...(x.e.strikeIf || []).filter(z => z.f(this, C, s, x)).map(z => z.S)]) if (S && good(S) && gr(S) && !(S.c && (m.ally || m.blood < S.c)) && !((S.ce || S.dodge || S.o1) && s.once.has(S))) o.push({ k: 'wpn', S, x, label: `${x.c.n}: ${strikeName(S)}` });
     if (s.ce1 && C.r === 1 && good({ ce: 1 }) && !C.grap) o.push({ k: 'wpn', S: { ce: 1 }, x: m, label: 'Combat ends (modifier)' }); if (!C.grap) for (const S of s.xs) o.push({ k: 'wpn', S, x: m, label: strikeName(S) });
-    for (const c of s.noSC ? [] : this.plays(s.p, 'C', [m], e => e.strike && !e.cx && !(e.r2 && C.r < 2) && !(e.addl && addl) && !(e.range && e.range !== C.range))) for (const S of [c.e.strike, c.e.strike2, ...this.melee(s, c.e)]) if (S && good(S) && gr(S) && !(S.src && S.o1 && s.once.has(S.src.e.strike))) o.push({ ...c, S: { ...S, addl: c.e.addl, addlS: c.e.addlStrike, pot: c.r.req.some(q => q[0] === 'pot') }, label: `${c.h.c.n}: ${strikeName(S)}${c.e.addl ? ' + additional strike' : ''}` });
+    for (const c of s.noSC ? [] : this.plays(s.p, 'C', [m], e => e.strike && !e.cx && !(e.r2 && C.r < 2) && !(e.addl && addl) && !(e.range && e.range !== C.range))) for (const S of [c.e.strike, c.e.strike2, ...this.melee(s, c.e)]) if (S && good(S) && gr(S) && !(S.src && S.o1 && s.once.has(S.src.e.strike))) o.push({ ...c, S: { ...S, addl: c.e.addl, addlS: c.e.addlStrike, pot: c.r.req.some(q => q[0] === 'pot'), ds: [...new Set([...c.r.req.map(q => q[0]), ...c.h.c.dr])] }, label: `${c.h.c.n}: ${strikeName(S)}${c.e.addl ? ' + additional strike' : ''}` });
     if (s.opp.m.e.sTax) return [...(m.blood > (m.ally ? 1 : 0) ? o : []), { k: 'hand', S: { none: 1 }, label: 'Do not strike' }];
     return o;
   }
@@ -774,7 +797,7 @@ class Game {
   async strike(C, s, addl) {
     for (let g = 0; g < 8; g++) {
       const o = await this.ask(s.p, { q: 'strike', C, s, t: `${C.range === 'close' ? 'Close' : 'Long'} range: choose the strike of ${this.name(s.m)}`, opts: this.strikes(C, s, addl) });
-      if (o.k === 'play') { const e = await this.use(s.p, o); if (o.cx) continue; if (e.oPress) s.oP++; if (e.unl) s.m.locked = false; if (e.mist) C.mist = s.m; if (e.oMan) s.oM++; if (e.oub) C.fin.push(() => { const t = s.opp.m; if (t.gone) return; t.blood = Math.max(0, t.blood - 1); if (t.ally && !t.blood) this.burnMin(t); }); } else if (o.S.c) this.blood(s.m, -o.S.c); if (o.S.ce || o.S.dodge || o.S.o1) if (o.k === 'wpn') s.once.add(o.S); else if (o.S.src) s.once.add(o.S.src.e.strike); if (e0(o).shade) C.fin.push(() => { if (this.ok(s.m)) { s.p.ash = s.p.ash.filter(h => h !== o.h); this.attach(s.m, o.h, { pay: [{ k: 'st', n: 1, c: 0, drop: 1, f: (g, y) => g.a?.m === y }] }, s.p); } }); if (o.k !== 'play' && !o.S.none) this.log(`${this.name(s.m)}: ${o.label}.`);
+      if (o.k === 'play') { const e = await this.use(s.p, o); if (o.cx) continue; if (e.oPress) s.oP++; if (e.unl) s.m.locked = false; if (e.mist) C.mist = s.m; if (e.oMan) s.oM++; if (e.oub) C.fin.push(() => { const t = s.opp.m; if (t.gone) return; t.blood = Math.max(0, t.blood - 1); if (t.ally && !t.blood) this.burnMin(t); }); } else if (o.S.c) this.blood(s.m, -o.S.c); if (o.S.oR) s.once.add(o.S.oR + '/' + C.r); if (o.S.ce || o.S.dodge || o.S.o1) if (o.k === 'wpn') s.once.add(o.S); else if (o.S.src) s.once.add(o.S.src.e.strike); if (e0(o).shade) C.fin.push(() => { if (this.ok(s.m)) { s.p.ash = s.p.ash.filter(h => h !== o.h); this.attach(s.m, o.h, { pay: [{ k: 'st', n: 1, c: 0, drop: 1, f: (g, y) => g.a?.m === y }] }, s.p); } }); if (o.k !== 'play' && !o.S.none) this.log(`${this.name(s.m)}: ${o.label}.`);
       if (s.opp.m.e.sTax && !o.S.none) { if (s.m.ally) s.m.blood--; else this.blood(s.m, -1); }
       let K = o.S; s.sx = o.k === 'wpn' ? o.x : o.S.src || null;
       if (!K.ce && !K.dodge && !K.none && !K.steal && !K.ko && !K.breakW && !K.cor) {
@@ -785,24 +808,33 @@ class Game {
     }
     return { hand: 0 };
   }
-  dmgOf(s, S) { return (S.hand !== undefined ? Math.max(0, this.str(s.m) + s.str + s.rs + S.hand) : S.dmg || 0) + (S.pot && s.potB && !S.dodge && !S.ce ? s.potB : 0); }
+  // Once per round or once per combat, remembered on the minion
+  zKey(z, C) { return z.per === 'round' ? `${C.id}/${C.r}` : String(C.id); }
+  zUsed(m, z, C) { return m.zu?.get(z) === this.zKey(z, C); }
+  zUse(m, z, C) { (m.zu = m.zu || new Map()).set(z, this.zKey(z, C)); }
+  // Weapon behind a strike, and what abilities add to its damage
+  wpOf(s, S) { return S.src || (S.wpn && this.cs(s).find(x => x !== s.m && [x.e.strike, x.e.strike2, x.e.strike3].includes(S))) || null; }
+  dmgX(s, S) { let n = 0; for (const x of this.srcs(s.m)) for (const f of x.e.dmgX || []) n += f(this, s, S, x) || 0; return n; }
+  dmgOf(s, S) { const n = this.dmg0(s, S); return n || S.hand !== undefined || S.dmg ? Math.max(0, n + (s.m.e.dmgX || s.m.att.some(a => a.e.dmgX) ? this.dmgX(s, S) : 0)) : n; }
+  dmg0(s, S) { return (S.hand !== undefined ? Math.max(0, this.str(s.m) + s.str + s.rs + S.hand) : S.dmg || 0) + (S.pot && s.potB && !S.dodge && !S.ce ? s.potB : 0); }
   async hit(C, S, first) {
     C.ph = 'damage'; await this.beat(300);
     const [x, y] = S; if (S.some(s => s.strike?.ce)) { C.on = false; this.log('Combat ends before strikes.'); for (const s of S) if (s.strike?.ce && s.strike.aft && C.range === 'close' && this.ok(s.opp.m)) await this.damage(s.opp.m, s.strike.aft, false, null, true); return; }
     const dod = S.map(s => s.strike?.dodge), go = async list => {
       const D = []; for (const i of list) {
-        const s = S[i], t = s.opp, K = s.strike; if (!K || K.none || (K.dodge && !K.both) || (dod[i ^ 1] && !K.nd && !s.ndr)) continue;
-        if (K.steal) { const n = Math.min(K.steal, t.m.blood); this.blood(t.m, -n); if (s.m.ally) s.m.blood += n; else this.blood(s.m, n); this.log(`${this.name(s.m)} steals ${n}.`); if (t.m.ally && t.m.blood <= 0) this.burnMin(t.m); }
-        else if (K.ko) { if (t.m.ally) this.burnMin(t.m); else this.torpor(t.m); } else if (K.breakW) { const w = t.m.att.find(a => a.c.ty.includes('Equipment') && (!K.stW || a.e.strike)) || (K.ret && t.m.att.find(a => a.c.ty.includes('Retainer'))); if (w && K.stW) { t.m.att = t.m.att.filter(a => a !== w); w.m = s.m; s.m.att.push(w); this.log(`${this.name(s.m)} takes ${w.c.n}.`); } else if (w) { this.drop(w); this.log(`${w.c.n} is destroyed.`); } }
+        const s = S[i], t = s.opp, K = s.strike; if (!K || K.none || (K.dodge && !K.both) || (dod[i ^ 1] && !K.nd && !s.ndr && !s.m.e.ndF?.(this, s, K))) continue;
+        if (K.steal) { const n = Math.min(K.steal + this.srcs(s.m).reduce((n, x) => n + (x.e.stX?.(this, s, K) || 0), 0), t.m.blood); this.blood(t.m, -n); if (s.m.ally) s.m.blood += n; else this.blood(s.m, n); this.log(`${this.name(s.m)} steals ${n}.`); if (t.m.ally && t.m.blood <= 0) this.burnMin(t.m); }
+        else if (K.ko) { if (t.m.ally) this.burnMin(t.m); else this.torpor(t.m); } else if (K.ste || K.bRet) { const l = t.m.att.filter(a => a.c.ty.includes(K.bRet ? 'Retainer' : 'Equipment') && !(K.ste === 'weapon' && !/\bweapon\b/i.test(a.c.x))), w = await this.choose(s.p, K.bRet ? 'Burn which retainer?' : 'Steal which equipment?', l, { v: a => this.cost(a.c)[1] + 1 }); if (w && K.bRet) { this.drop(w); this.log(`${w.c.n} is burned.`); } else if (w) { this.moveAtt(w, s.m); this.log(`${this.name(s.m)} takes ${w.c.n}.`); } }
+        else if (K.stM) { if (!t.m.gone) { this.takeMin(s.p, t.m); C.on = false; } } else if (K.breakW) { const w = t.m.att.find(a => a.c.ty.includes('Equipment') && (!K.stW || a.e.strike)) || (K.ret && t.m.att.find(a => a.c.ty.includes('Retainer'))); if (w && K.stW) { t.m.att = t.m.att.filter(a => a !== w); w.m = s.m; s.m.att.push(w); this.log(`${this.name(s.m)} takes ${w.c.n}.`); } else if (w) { this.drop(w); this.log(`${w.c.n} is destroyed.`); } }
         else if (K.cor) { const n = (t.m.cor.get(s.p) || 0) + 1; t.m.cor.set(s.p, n); this.log(`${this.name(t.m)} gets a corruption counter (${n}).`); if (n >= (t.m.ally ? Math.max(...this.cost(t.m.c)) : t.m.c.cap)) { t.m.cor.delete(s.p); this.takeMin(s.p, t.m); C.on = false; } }
-        else { const n = K.wpn && t.strike?.noW ? 0 : this.dmgOf(s, K); t.noFor = !!K.noFor; D.push([t, n, !!((C.allA && !t.m.ally) || K.agg || (s.agg && K.hand !== undefined && !K.wpn)), K.unp, K.aim]); if (K.selfA && (C.range === 'close' || K.selfX)) D.push([s, K.selfA, true, false]); if (s.sx?.e.stick && (s.sx.n -= n) <= 0) this.drop(s.sx); }
+        else { const n = K.wpn && t.strike?.noW ? 0 : this.dmgOf(s, K); t.noFor = !!K.noFor; D.push([t, n, !!((C.allA && !t.m.ally) || K.agg || (s.agg && K.hand !== undefined && !K.wpn) || this.srcs(s.m).some(x => x.e.aggTo?.(this, t.m, s, K))), K.unp, K.aim, K]); if (K.selfA && (C.range === 'close' || K.selfX)) D.push([s, K.selfA, true, false]); if (s.sx?.e.stick && (s.sx.n -= n) <= 0) this.drop(s.sx); }
       }
       if (first && !list.fs) for (const s of S) { let n = s.env + (C.range === 'close' ? s.m.e.envC || 0 : 0); for (const a of s.m.att) if ((a.e.renv || (a.e.renvC && C.range === 'close')) && !this.mute(a, s.opp.m)) n += a.e.renv || a.e.renvC; n += s.env1 || 0; s.env1 = 0; if (n) D.push([s.opp, n, false, false]); }
       if (await this.rot(C, D)) return;
-      for (const [t, n, ag, un, aim] of D) if (n && !t.m.gone) { t.lost += await this.damage(t.m, n, ag, t, un, true); const k = this.inf || 0; t.opp.dealt += k; if (aim && k && !t.m.gone) { t.noP = 1; t.lost += await this.damage(t.m, aim, ag, t, un, true); t.opp.dealt += this.inf || 0; } }
+      for (const [t, n, ag, un, aim, K] of D) if (n && !t.m.gone) { t.lost += await this.damage(t.m, n, ag, t, un, true); const k = this.inf || 0; t.opp.dealt += k; if (k && K && K.hand !== undefined && !K.wpn) t.opp.dmR += k; if (k && K) for (const x of this.srcs(t.opp.m)) await x.e.sc?.struck?.(this, x, t, k, K, C); if (aim && k && !t.m.gone) { t.noP = 1; t.lost += await this.damage(t.m, aim, ag, t, un, true); t.opp.dealt += this.inf || 0; } }
       for (const s of S) if (s.wound) { if (await this.amar(s)) { C.on = false; continue; } s.wound = 0; this.torpor(s.m); }
     };
-    const fs = [0, 1].filter(i => S[i].strike?.fs || (S[i].fsr && S[i].strike)), rest = [0, 1].filter(i => !fs.includes(i)); if (fs.length === 1) { fs.fs = 1; await go(fs); if (!this.ok(S[rest[0]].m)) return; await go(rest); } else await go([0, 1]);
+    const fs = [0, 1].filter(i => S[i].strike?.fs || ((S[i].fsr || S[i].fsN || (S[i].strike && this.srcs(S[i].m).some(x => x.e.fsF?.(this, S[i], S[i].strike)))) && S[i].strike)), rest = [0, 1].filter(i => !fs.includes(i)); if (fs.length === 1) { fs.fs = 1; await go(fs); if (!this.ok(S[rest[0]].m)) return; await go(rest); } else await go([0, 1]);
     await this.beat(600);
   }
   // Amaranth: diablerizar quem iria ao torpor
@@ -823,19 +855,21 @@ class Game {
   }
   async damage(m, n, agg, s, unp, defer) {
     if (agg && (s?.nAg || this.srcs(m).some(x => x.e.nAg))) agg = false;
-    const p = m.ctrl, foe = s?.opp?.m; this.inf = 0; if (foe && m.e.immF?.(foe)) n = 0; if (foe && m.e.aggF?.(foe)) agg = true; if (n > 0 && s && !agg && !unp) for (const x of [...this.scs('prevent')]) if (x.ctrl === p && n > 0) n = await x.e.sc.prevent(this, x, m, n); if (m.e.red && s && n) n -= m.e.red; if (m.e.immN && !agg) n = 0; if (s?.marble && n && (!agg || s.marble > 1)) { if (s.mbl) n = 0; else n = Math.min(n, 1); }
+    const p = m.ctrl, foe = s?.opp?.m, C0 = this.cb || {}; this.inf = 0; if (foe && m.e.immF?.(foe)) n = 0; if (foe && m.e.aggF?.(foe)) agg = true; if (n > 0 && s && !unp) for (const x of [...this.scs('prevent')]) if ((!agg || x.e.pvAg) && (x.ctrl || x.m?.ctrl || x.p) === p && n > 0) n = await x.e.sc.prevent(this, x, m, n); if (m.e.red && s && n) n -= m.e.red; if (m.e.immN && !agg) n = 0; if (s?.marble && n && (!agg || s.marble > 1)) { if (s.mbl) n = 0; else n = Math.min(n, 1); }
     if (!unp && s && n > 0) {
-      if (s.prevAll) n = 0; if (s.pvr && n) { const k = Math.min(n, s.pvr); s.pvr -= k; n -= k; this.log(`${this.name(m)} prevents ${k}.`); } if (s.pv && n) { const k = Math.min(n, s.pv); s.pv -= k; n -= k; this.log(`${this.name(m)} prevents ${k}.`); }
+      if (s.prevAll) n = 0; if (s.pvr && n) { const k = Math.min(n, s.pvr); s.pvr -= k; n -= k; this.log(`${this.name(m)} prevents ${k}.`); } for (const z of ['pvrN', 'pvN']) if (!agg && s[z] && n) { const k = Math.min(n, s[z]); s[z] -= k; n -= k; this.log(`${this.name(m)} prevents ${k}.`); } if (s.pv && n) { const k = Math.min(n, s.pv); s.pv -= k; n -= k; this.log(`${this.name(m)} prevents ${k}.`); }
       for (let i = 0; i < 6 && n > 0; i++) {
-        const os = this.plays(p, 'C', [m], (e, x, h) => (e.prev || e.prevX !== undefined) && !e.cx && !(e.noAgg && agg) && !(s.noFor && h.c.dr.includes('for'))); for (const x of m.att) if (x.e.burnPv) os.push({ k: 'sc', pv: x.e.burnPv, x, ref: m.u, label: `Burn ${x.c.n}: prevent ${x.e.burnPv > 50 ? 'all' : x.e.burnPv}`, v: agg || n > m.blood ? 5 : n > 1 ? 1.2 : -1 }); if (!os.length) break;
-        const o = await this.ask(p, { q: 'prevent', n, agg, m, t: `${this.name(m)} is about to take ${n} damage${agg ? ' aggravated' : ''}. Prevent?`, opts: [...os, PASS('Take the damage')] }); if (o.pass) break; if (o.pv) { this.drop(o.x); this.log(`${this.name(m)} burns ${o.x.c.n} and prevents damage.`); n = Math.max(0, n - o.pv); continue; }
+        const os = this.plays(p, 'C', [m], (e, x, h) => (e.prev || e.prevX !== undefined) && !e.cx && !(e.noAgg && agg) && !(s.noFor && h.c.dr.includes('for'))); for (const x of m.att) if (x.e.burnPv) os.push({ k: 'sc', pv: x.e.burnPv, x, ref: m.u, label: `Burn ${x.c.n}: prevent ${x.e.burnPv > 50 ? 'all' : x.e.burnPv}`, v: agg || n > m.blood ? 5 : n > 1 ? 1.2 : -1 }); for (const x of this.srcs(m)) for (const z of x.e.sc?.pvO?.(this, x, s, n, agg) || []) os.push({ k: 'sc', ref: m.u, v: agg || n > m.blood ? 5 : 1, ...z, label: `${x.c.n}: ${z.label}` }); if (!os.length) break;
+        const o = await this.ask(p, { q: 'prevent', n, agg, m, t: `${this.name(m)} is about to take ${n} damage${agg ? ' aggravated' : ''}. Prevent?`, opts: [...os, PASS('Take the damage')] }); if (o.pass) break; if (o.run) { await o.run(); n = Math.max(0, n - o.pv); this.log(`${this.name(m)} prevents ${o.pv > 50 ? 'all damage' : o.pv}.`); continue; } if (o.pv) { this.drop(o.x); this.log(`${this.name(m)} burns ${o.x.c.n} and prevents damage.`); n = Math.max(0, n - o.pv); continue; }
         let k = o.e.prev || 0; if (o.e.prevX !== undefined) { const mx = Math.min(m.blood, Math.max(0, n - o.e.prevX)), q = mx ? await this.ask(p, { q: 'x', n, t: 'How much blood to pay?', opts: Array.from({ length: mx + 1 }, (_, i) => ({ k: 'n', n: i, label: String(i) })) }) : { n: 0 }; this.blood(m, -q.n); k = q.n + o.e.prevX; }
         await this.use(p, o); if (o.cx) continue; if (o.e.oPress) s.oP++; if (o.e.prevRound) s.prevAll = true; n = Math.max(0, n - k);
       }
     }
-    if (n <= 0) return 0; this.inf = n; if (s) s.mbl = 1; this.log(`${this.name(m)} takes ${n} damage${agg ? ' aggravated' : ''}.`, 'bad'); this.ui?.onHit?.(m, n);
+    if (n <= 0) return 0; let soft = 0; if (agg && s && !m.ally) for (const z of m.e.agN || []) if (agg && !this.zUsed(m, z, C0) && m.blood >= (z.c || 0)) { if (z.c && !await this.choose(p, `${this.name(m)}: burn ${z.c} blood to treat aggravated damage as normal?`, ['Burn'], { v: () => 6, none: 'No' })) continue; this.blood(m, -(z.c || 0)); this.zUse(m, z, C0); if (z.n && z.n < n) soft = z.n; else agg = false; if (!z.n && s) s.nAg = 1; }
+    this.inf = n; if (s) { s.mbl = 1; s.hurt = (s.hurt || 0) + n; s.took = (s.took || 0) + n; } this.log(`${this.name(m)} takes ${n} damage${agg ? ' aggravated' : ''}.`, 'bad'); this.ui?.onHit?.(m, n);
     if (m.ally) { m.blood -= n; if (m.blood <= 0) this.burnMin(m); return 0; }
     let lost = 0, w = s?.wound || m.torpor ? 1 : 0;
+    if (soft) { lost = -this.blood(m, -soft); if (lost < soft) w = 1; n -= soft; }
     if (!agg) { lost = -this.blood(m, -n); if (lost < n) w = 1; } else for (let i = 0; i < n; i++) { if (!w) w = 1; else if (m.blood > 0) lost += -this.blood(m, -1); else { this.burnMin(m); return lost; } }
     if (w) { if (defer && s) s.wound = 1; else this.torpor(m); } return lost;
   }
@@ -851,7 +885,7 @@ class Game {
       const b = p.tr >= 4 && p.pool > 1 ? p.unc.filter(u => u.c.adv && this.ready(p).some(m => m.c.n === u.c.n && !m.c.adv)) : []; for (const u of b) o.push({ k: 'merge', un: u, ref: u.u, label: `Merge advanced ${u.c.n}` });
       if (!o.length) return; const c = await this.ask(p, { q: 'influence', t: `Influence: ${p.tr} transfer${p.tr === 1 ? '' : 's'}`, opts: [...o, PASS('End influence')] }); if (c.pass) return;
       if (c.k === 'inf') { p.tr--; this.pool(p, -1); c.un.blood++; } else if (c.k === 'back') { p.tr -= 2; c.un.blood--; this.pool(p, 1); } else if (c.k === 'crypt') { p.tr -= 4; this.pool(p, -1); this.crypt1(p); this.log(`${p.name} brings a vampire from the crypt.`); }
-      else if (c.k === 'merge') { p.tr -= 4; this.pool(p, -1); p.unc = p.unc.filter(u => u !== c.un); const m = this.ready(p).find(x => x.c.n === c.un.c.n); m.c = c.un.c; m.e = { ...m.e, ...c.un.c.modes[0].e }; m.merged = 1; const G2 = m.e.mg; if (G2) { for (const k in G2.e) m.e[k] = k === 'b' ? Object.entries(G2.e.b).reduce((b, [x, n]) => ({ ...b, [x]: (b[x] || 0) + n }), m.e.b || {}) : Array.isArray(G2.e[k]) ? [...(m.e[k] || []), ...G2.e[k]] : k === 'sc' ? { ...m.e.sc, ...G2.e.sc } : G2.e[k]; if (G2.sect) m.sect = G2.sect; if (G2.title) { m.title = G2.title; m.city = G2.city || m.city; this.titleClash(m); } } this.log(`${m.c.n} merges with the advanced version.`, 'big'); } else await this.doUse(p, c);
+      else if (c.k === 'merge') { p.tr -= 4; this.pool(p, -1); p.unc = p.unc.filter(u => u !== c.un); const m = this.ready(p).find(x => x.c.n === c.un.c.n); m.c = c.un.c; m.e = { ...m.e, ...c.un.c.modes[0].e }; m.merged = 1; const G2 = m.e.mg; if (G2) { for (const k in G2.e) m.e[k] = k === 'b' ? Object.entries(G2.e.b).reduce((b, [x, n]) => ({ ...b, [x]: (b[x] || 0) + n }), m.e.b || {}) : Array.isArray(G2.e[k]) ? [...(m.e[k] || []), ...G2.e[k]] : k === 'sc' ? Grammar.join(m.e.sc, G2.e.sc) : G2.e[k]; if (G2.sect) m.sect = G2.sect; if (G2.title) { m.title = G2.title; m.city = G2.city || m.city; this.titleClash(m); } } this.log(`${m.c.n} merges with the advanced version.`, 'big'); } else await this.doUse(p, c);
       await this.beat(90);
     }
   }

@@ -38,15 +38,15 @@ async function loadDB() {
 
 // Artes: não vão no pacote (são dos detentores dos direitos). Cada carta vista numa partida fica guardada e abre sem internet.
 const Art = {
-  has: new Set(), backs: { lib: 'https://static.krcg.org/card/cardbacklibrary.jpg', cry: 'https://static.krcg.org/card/cardbackcrypt.jpg' },
+  has: new Set(),
   async load() {
     try {
       const R = IDBKeyRange.bound('art:', 'art:￿'), ks = await kv('readonly', s => s.getAllKeys(R)), bs = await kv('readonly', s => s.getAll(R));
-      ks.forEach((k, i) => { const id = k.slice(4), c = DB.cards[id], u = URL.createObjectURL(bs[i]); this.has.add(id); if (c) c.img = u; else if (this.backs[id]) document.documentElement.style.setProperty('--back-' + id, `url("${u}")`); });
+      ks.forEach((k, i) => { const id = k.slice(4), c = DB.cards[id], u = URL.createObjectURL(bs[i]); this.has.add(id); if (c) c.img = u; });
     } catch { }
   },
   async keep(cards) {
-    if (!navigator.onLine) return; navigator.storage?.persist?.().catch(() => { }); const q = [...Object.entries(this.backs), ...cards.map(c => [String(c.id), c.img])].filter(([k, u]) => !this.has.has(k) && /^https/.test(u)); let bad = 0;
+    if (!navigator.onLine) return; navigator.storage?.persist?.().catch(() => { }); const q = cards.map(c => [String(c.id), c.img]).filter(([k, u]) => !this.has.has(k) && /^https/.test(u)); let bad = 0;
     const work = async () => { for (let x; bad < 4 && (x = q.shift());) { this.has.add(x[0]); try { const r = await fetch(x[1]); if (!r.ok) throw 0; const b = await r.blob(); await kv('readwrite', s => s.put(b, 'art:' + x[0])); } catch { bad++; this.has.delete(x[0]); } } }; await Promise.all([work(), work(), work()]);
   }
 };

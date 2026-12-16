@@ -1,35 +1,35 @@
 {
  "sources": {
   "login": {
-   "url": "https://opengameart.org/sites/default/files/vampires_piano_6.mp3",
-   "sha256": "d4f8a4a39bc5557a199c6f39b8924a30cd270f8d4e3eb060d12a05246d892cbc",
-   "title": "Vampire's Piano",
-   "author": "TAD",
-   "page": "https://opengameart.org/content/vampires-piano",
+   "url": "https://opengameart.org/sites/default/files/flaremain_0.ogg",
+   "sha256": "0af97965db7b8bee9deaf4ed0bef235e0b17131192d587f25df754f8fbee8a35",
+   "title": "Flare Main",
+   "author": "Brandon Morris (submitted by HaelDB)",
+   "page": "https://opengameart.org/content/flare-main",
    "license": "CC0-1.0"
   },
   "game": {
-   "url": "https://opengameart.org/sites/default/files/dark_castle_-_part1.wav",
-   "sha256": "6cb350c5816e3d382bbf28ff3313f4138baa41f35081f976b42acf9a979ed442",
-   "title": "Dark Castle - Part I",
-   "author": "Umplix",
-   "page": "https://opengameart.org/content/dark-castle-part-i",
+   "url": "https://opengameart.org/sites/default/files/42b4b.ogg",
+   "sha256": "8ef0ceec4c70e5c2b8fadad32f04e73c6af1ab6365e4d26b9d08712dc869184d",
+   "title": "Osare (Unrest Theme)",
+   "author": "Augmentality (Brandon Morris), submitted by HaelDB",
+   "page": "https://opengameart.org/content/osare-unrest-theme",
    "license": "CC0-1.0"
   },
   "crit": {
-   "url": "https://opengameart.org/sites/default/files/Darkest%20Hour_0.mp3",
-   "sha256": "af0901dd86c7cf86fbfab1ae6994f551d645834aba8dc828e3aab70b4618ed77",
-   "title": "Darkest Hour",
-   "author": "Indieteur",
-   "page": "https://opengameart.org/content/darkest-hour",
+   "url": "https://opengameart.org/sites/default/files/dark_ambient_drone_loop.flac",
+   "sha256": "61f75d1632478be934d9af3a8cbcca4ac27ac23b8780b2f9a776ab3a64ad0f1c",
+   "title": "Dark Ambient Drone (loop)",
+   "author": "Tsorthan Grove",
+   "page": "https://opengameart.org/content/dark-ambient-drone",
    "license": "CC0-1.0"
   },
   "amb": {
-   "url": "https://opengameart.org/sites/default/files/dungeon002_0.ogg",
-   "sha256": "18da6d6c4492d744f5ebde5bb128a636770df4197d2d4a0b5e8d65df6e27f57b",
-   "title": "Dungeon Ambience",
-   "author": "yd",
-   "page": "https://opengameart.org/content/dungeon-ambience",
+   "url": "https://opengameart.org/sites/default/files/dark_cavern_ambient_002.ogg",
+   "sha256": "d010bb0c3f9e9f855e0ce36486f30673db414739c02d62344398197927fdc24a",
+   "title": "Dark Cavern Ambient (002)",
+   "author": "Paul Wortmann",
+   "page": "https://opengameart.org/content/dark-cavern-ambient",
    "license": "CC0-1.0"
   },
   "abyss": {
@@ -75,9 +75,9 @@
  },
  "files": [
   {
-   "file": "music-title.mp3",
+   "file": "music-title.m4a",
    "source": "login",
-   "use": "Opening and login music"
+   "use": "Login and menu music"
   },
   {
    "file": "music-game.m4a",
@@ -85,14 +85,15 @@
    "use": "Match music"
   },
   {
-   "file": "music-critical.mp3",
+   "file": "music-critical.m4a",
    "source": "crit",
-   "use": "Critical moment music"
+   "use": "Tension layer",
+   "seconds": 150
   },
   {
    "file": "ambience.m4a",
    "source": "amb",
-   "use": "Table ambience"
+   "use": "Wind and stone ambience"
   },
   {
    "file": "defeat.wav",

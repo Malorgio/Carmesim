@@ -24,19 +24,31 @@ No binary has a paid signature. On Windows, SmartScreen asks for **More info →
 
 ## Offline
 
-Rules, texts, rulings, fonts, icons, music and effects ship with the game. Card art does not: it is downloaded from KRCG the first time a card appears and then kept on the device. Until then the card shows its text.
+Rules, texts, rulings, fonts, icons, music and effects ship with the game. Card backs, from KRCG, ship too. Card art does not: it is downloaded from KRCG the first time a card appears and then kept on the device. Until then the card shows its text.
 
 ## Saving
 
-A match is saved after each of your decisions and can be resumed from **Continue game**. The save holds the decks, the shuffle seed and your decisions, and is replayed when you come back. A damaged save, or one from a version with different rules, is removed with a notice; decks, profiles and settings are kept separately.
+A match is saved after each of your decisions and can be resumed from **Continue Match**. The save holds the decks, the shuffle seed and your decisions, and is replayed when you come back. A damaged save, or one from a version with different rules, is removed with a notice; decks, profiles and settings are kept separately.
+
+## Accounts
+
+Sign-in is local: there is no server. A profile keeps its saves, record and crest on this device. The password is stored only as a salted, stretched SHA-256 hash, so a lost one cannot be recovered; if you type an email, only the part before the @ is kept. **Continue as Guest** needs nothing.
+
+## Influence
+
+One click on a vampire moves every transfer it can take, and shows the pool and blood you end with first. `+1` moves a single one. The rules still count each transfer.
 
 ## Keyboard
 
 Tab and arrows move, Enter or Space choose, Esc closes or cancels, `I` inspects a card, `H` opens the history, `P` pauses the bots, Space shows the next play, `M` mutes.
 
+## Design
+
+Colours, type, elevation and the place of each number are in [DESIGN.md](DESIGN.md).
+
 ## Credits
 
-Fan project with no official affiliation. *Vampire: The Eternal Struggle* and its texts belong to Paradox Interactive AB. Card data and rulings: [KRCG](https://static.krcg.org). Fonts Cinzel and Alegreya Sans: SIL Open Font License. Music and sound: see [CREDITS_AUDIO.md](CREDITS_AUDIO.md).
+Fan project with no official affiliation. *Vampire: The Eternal Struggle* and its texts belong to Paradox Interactive AB. Card data, rulings, Discipline and card type symbols, card backs: [KRCG](https://static.krcg.org). Sect symbols: Paradox Interactive, [World of Darkness community assets](https://www.paradoxinteractive.com/games/world-of-darkness/community/free-content). Fonts Cinzel and Alegreya Sans: SIL Open Font License. Music and sound: see [CREDITS_AUDIO.md](CREDITS_AUDIO.md).
 
 ## Rendering
 
