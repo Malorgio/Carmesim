@@ -120,6 +120,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   // A file that did not load must never leave the player on a dead screen.
   if ([typeof loadDB, typeof parseCard, typeof Game, typeof Bot, typeof Grammar, typeof Table, typeof Elig, typeof Gate, typeof Save, typeof AudioManager, typeof Cena, typeof Key, typeof Lib, typeof Net, typeof Rite].includes('undefined')) { $('#app').innerHTML = '<div class="boot" role="alert"><p>Part of the game did not load.</p><button class="btn pri" id="again">Try again</button></div>'; $('#again').onclick = () => location.reload(); return; }
   applyCfg(); const boot = Gate.boot = loadDB(); Boot.at(.72, 'Opening the card archive');
-  try { await boot; Boot.at(.9, 'Lighting the table'); await Key.load(); if (!Decks.get(S.deck)) S.deck = DB.precons.find(d => d.main)?.id; Gate.was = null; Gate.ready = true; Boot.done(); if (Key.wants()) Key.open(render); else { AudioManager.boot(); render(); } Art.keep(LINE.map(l => cover(Decks.get(l.id))).filter(Boolean)); }
+  try { await boot; Boot.at(.9, 'Lighting the table'); await Key.load(); if (!Decks.get(S.deck)) S.deck = DB.precons.find(d => d.main)?.id; Gate.was = null; Gate.ready = true; Boot.done(); if (Rite.fromHash()) { AudioManager.boot(); } else if (Key.wants()) Key.open(render); else { AudioManager.boot(); render(); } Art.keep(LINE.map(l => cover(Decks.get(l.id))).filter(Boolean)); }
   catch (e) { console.error(e); Boot.fail('The card database did not open.'); }
 });

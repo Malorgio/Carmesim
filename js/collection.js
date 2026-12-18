@@ -108,7 +108,7 @@ Object.assign(A, {
   avatarpick: () => document.getElementById('pfavatarfile')?.click(),
   avatarrm: () => { Gate.save({ avatar: null }); render(); },
   async shareinvite(v, b) {
-    const key = Net.me?.keys.find(k => k.state === 'available' && k.code)?.code, url = location.href.split('#')[0];
+    const key = Net.me?.keys.find(k => k.state === 'available' && k.code)?.code, url = location.href.split('#')[0] + (key ? '#key=' + encodeURIComponent(key) : '');
     const text = key ? `The Jyhad awaits you. Join Carmesim with my Progeny Key: ${key}` : 'The Jyhad awaits you. Join me at the Carmesim table.';
     try { if (navigator.share) { await navigator.share({ title: 'Carmesim', text, url }); return; } throw 0; }
     catch (e) { if (e?.name === 'AbortError') return; try { await navigator.clipboard.writeText(`${text} ${url}`); const old = b.innerHTML; b.innerHTML = '<b>Invite Copied</b>'; setTimeout(() => { b.innerHTML = old; }, 2200); } catch { Lib.toast(key ? `Your Progeny Key: ${key}` : url); render(); } }
