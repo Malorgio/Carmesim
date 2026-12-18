@@ -28,7 +28,7 @@ cp -r dist/. "$WORK/assets/"
 "$BT/d8" --lib "$PLATFORM_JAR" --output "$WORK/dex" "$WORK"/classes/io/github/malorgio/carmesim/*.class
 (cd "$WORK/dex" && zip -q ../unsigned.apk classes.dex)
 "$BT/zipalign" -f 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "${KEY_ALIAS:-androiddebugkey}" \
+"$BT/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$KEYSTORE" --ks-key-alias "${KEY_ALIAS:-androiddebugkey}" \
   --ks-pass "pass:${KEY_PASS:-android}" --key-pass "pass:${KEY_PASS:-android}" \
   --out "$OUT" "$WORK/aligned.apk"
 "$BT/apksigner" verify "$OUT"

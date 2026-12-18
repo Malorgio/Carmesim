@@ -11,6 +11,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -72,6 +73,12 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleUrl(url);
             }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                recoverWebView();
+                return true;
+            }
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
@@ -97,12 +104,19 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         hideSystemBars();
+        webView.loadUrl(START_URL);
+    }
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.loadUrl(START_URL);
+    // If the WebView renderer dies (GPU/OOM on the opening), rebuild the
+    // WebView and reload instead of the whole app closing on launch.
+    private void recoverWebView() {
+        WebView old = webView;
+        if (old != null) {
+            old.stopLoading();
+            old.destroy();
         }
+        webView = null;
+        onCreate(null);
     }
 
     private boolean handleUrl(String url) {
@@ -154,8 +168,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
+        // Game state lives in localStorage; do not restore WebView history,
+        // which can bring back a blank page after process death.
         super.onSaveInstanceState(outState);
-        if (webView != null) webView.saveState(outState);
     }
 
     @Override

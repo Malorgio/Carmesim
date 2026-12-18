@@ -165,8 +165,8 @@ const Table = {
   ribbon: (t, h, hint, g) => `<section class="ask ${g ? 'grp' : ''}" aria-live="polite"><h2>${esc(t)}</h2>${hint ? `<p class="hint">${hint}</p>` : ''}${h ? `<div class="opts">${h}</div>` : ''}</section>`,
   // Right column: where the turn is, what you have, and the quick controls.
   hud() {
-    const me = G.ps[Net.i], b = me.ready.reduce((n, m) => n + (m.ally ? 0 : m.blood), 0), T = (a, l, ic, ti, x = '') => `<button data-a="${a}" aria-label="${l}" title="${ti}" ${x}><span>${ic}</span></button>`;
-    return `<aside class="hud" aria-label="Turn and controls"><p class="rd s${G.cur.i}">${G.over ? 'Match over' : G.cur === me ? 'Your turn' : `${esc(this.short1(G.cur.name))}’s turn`}</p>${this.track()}<dl class="rsc"><div><dt>Round</dt><dd>${G.round}</dd></div><div><dt>Blood</dt><dd>${b}</dd></div><div><dt>VP</dt><dd>${me.vp}</dd></div></dl><div class="tools">${Cena.on || Net.on ? '' : T('scenes', 'Help: quick tutorial', IC('help'), 'Quick Tutorial')}${T('pause', UI.paused ? 'Resume' : 'Pause', IC(UI.paused ? 'play' : 'pause'), 'Pause or resume (P)', `aria-pressed="${!!UI.paused}"`)}${T('step', 'Next play', IC('next'), 'Next play (Space)')}${T('mute', S.mute ? 'Unmute' : 'Mute', IC(S.mute ? 'mute' : 'sound'), 'Sound (M)', `aria-pressed="${!!S.mute}"`)}<button class="hist" data-a="log" aria-expanded="${UI.log}" aria-label="Full history" title="Full history (H)"><span>${IC('list')}</span></button>${T('opts', 'Settings', IC('gear'), 'Settings')}</div></aside>`;
+    const me = G.ps[Net.i], b = me.ready.reduce((n, m) => n + (m.ally ? 0 : m.blood), 0), T = (a, l, ic, ti, x = '', lab = l) => `<button data-a="${a}" aria-label="${l}" title="${ti}" ${x}><span>${ic}</span><b>${lab}</b></button>`;
+    return `<aside class="hud" aria-label="Turn and controls"><p class="rd s${G.cur.i}">${G.over ? 'Match over' : G.cur === me ? 'Your turn' : `${esc(this.short1(G.cur.name))}’s turn`}</p>${this.track()}<dl class="rsc"><div><dt>Round</dt><dd>${G.round}</dd></div><div><dt>Blood</dt><dd>${b}</dd></div><div><dt>VP</dt><dd>${me.vp}</dd></div></dl><div class="tools ${UI.top ? 'open' : ''}"><button class="topmenu" data-a="topmenu" aria-expanded="${!!UI.top}" aria-label="Table menu" title="Table menu"><span>${IC('list')}</span><b>Menu</b></button>${Cena.on || Net.on ? '' : T('scenes', 'Help: quick tutorial', IC('help'), 'Quick Tutorial', '', 'Help')}${T('pause', UI.paused ? 'Resume' : 'Pause', IC(UI.paused ? 'play' : 'pause'), 'Pause or resume (P)', `aria-pressed="${!!UI.paused}"`)}${T('step', 'Next play', IC('next'), 'Next play (Space)')}${T('mute', S.mute ? 'Unmute' : 'Mute', IC(S.mute ? 'mute' : 'sound'), 'Sound (M)', `aria-pressed="${!!S.mute}"`, 'Sound')}<button class="hist" data-a="log" aria-expanded="${UI.log}" aria-label="Full history" title="Full history (H)"><span>${IC('list')}</span><b>History</b></button>${T('opts', 'Settings', IC('gear'), 'Settings')}</div></aside>`;
   },
   // Who is attacking whom right now. Only a bot's move against someone animates the table.
   attack() {
@@ -287,6 +287,7 @@ document.addEventListener('keydown', e => {
 Object.assign(A, {
   pour(v) { const o = Q?.opts[+v]; if (!o || Q.q !== 'influence') return; const n = Table.full(o); if (Q.p.pool - n < 3 && UI.arm !== o) { UI.arm = o; UI.armW = `leaves you with ${Q.p.pool - n} pool`; renderTable(); return; } UI.pour = { un: o.un, n: n - 1 }; UI.poured = 1; choose(o); },
   more: () => { UI.more = true; renderTable(); },
+  topmenu() { UI.top = !UI.top; renderTable(); },
   pause: () => UI.pause(), step: () => UI.step(),
   tap(v, b) {
     const u = +v; if (modal || !u) return inspect(0, b.dataset.id);

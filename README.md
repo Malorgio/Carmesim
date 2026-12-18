@@ -60,7 +60,7 @@ Tab and arrows move, Enter or Space choose, Esc closes or cancels, `I` inspects 
 
 ## Design
 
-Colours, type, elevation and the place of each number are in [DESIGN.md](DESIGN.md).
+One token source, two territories: the interface (mobile and desktop) in a Diablo IV × Dark Souls language of warm black, stone and matte bronze; the board — velvet, card material, HUD — untouched. Colours, type, elevation, logo and icon rules and the place of each number are in [DESIGN.md](DESIGN.md).
 
 ## Credits
 
