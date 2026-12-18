@@ -1,7 +1,7 @@
 const $ = (s, r = document) => r.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
 const VERSION = '1.1.0';
-const S = { view: 'jogar', deck: null, foes: 4, lvl: 1, watch: false, seats: ['', '', '', ''], find: '', speed: 1, color: false, calm: false, gfx: 'full', again: false, score: 'carmesim', mute: false, vol: { master: .8, music: .55, sfx: .8, amb: .45 }, ts: 1, cs: 1, pv: 2, edit: null, add: '', ...store.get('ml-cfg', {}) };
+const S = { view: 'jogar', deck: null, foes: 4, lvl: 1, watch: false, seats: ['', '', '', ''], find: '', speed: 1, color: false, calm: false, gfx: 'full', again: false, score: 'carmesim', mute: false, vol: { master: .8, music: .55, sfx: .8, amb: .45 }, ts: 1, cs: 1, pv: 2, edit: null, add: '', arch: '', ...store.get('ml-cfg', {}) };
 const saveCfg = () => store.set('ml-cfg', { deck: S.deck, foes: S.foes, lvl: S.lvl, watch: S.watch, seats: S.seats, speed: S.speed, color: S.color, calm: S.calm, gfx: S.gfx, again: S.again, score: S.score, mute: S.mute, vol: S.vol, ts: S.ts, cs: S.cs, pv: S.pv });
 const SPEED = [['Relaxed', 1.7], ['Normal', 1], ['Fast', .4], ['Instant', 0]], BOTN = ['Ravenna', 'Otto', 'Lydia', 'Cassius', 'Mirela', 'Darius', 'Ines', 'Benedict'];
 if (![0, 1, 2, 3].includes(S.speed)) S.speed = 1; delete S.lab; if (S.view === 'lab') S.view = 'jogar'; S.vol = { master: .8, music: .55, sfx: .8, amb: .45, ...S.vol };
@@ -11,7 +11,7 @@ const A = {}; // ações por data-a
 
 const seg = (a, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-a="${a}" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join('')}</div>`;
 const sw = (a, on, l) => `<button class="switch" role="switch" data-a="${a}" aria-checked="${!!on}" aria-label="${esc(l)}"></button>`;
-const allDecks = () => [...Decks.all(), ...DB.precons];
+const allDecks = () => [...Decks.all(), ...DB.twd, ...DB.precons];
 const cover = d => { const { cr, li } = Decks.split(d); return (cr.sort((a, b) => b[0].cap - a[0].cap)[0] || li[0])?.[0]; };
 function coverage(d) { const { cr, li } = Decks.split(d), n = [0, 0, 0]; let t = 0; for (const [c, q] of [...cr, ...li]) { parseCard(c); n[c.auto] += q; t += q; } return { n, t, pct: t ? Math.round((n[2] + n[1] * .5) / t * 100) : 0 }; }
 const covBar = d => { const c = coverage(d); return `<div class="stack" style="gap:6px"><div class="row"><span class="lab">Automatic resolution</span><span class="sp"></span><span class="small">${c.n[2]} full, ${c.n[1]} partial, ${c.n[0]} manual</span></div><div class="meter"><i style="width:${c.n[2] / c.t * 100}%"></i><i style="width:${c.n[1] / c.t * 100}%"></i></div></div>`; };
@@ -25,9 +25,10 @@ function render() {
   if (same) { morph(app, html); for (const i of app.querySelectorAll('input[data-l],input[data-i]')) if (i !== document.activeElement) { if (i.type === 'checkbox') i.checked = i.hasAttribute('checked'); else if (i.value !== i.getAttribute('value')) i.value = i.getAttribute('value') || ''; } for (const s of app.querySelectorAll('select[data-l]')) { const o = s.querySelector('option[selected]'); s.value = o ? o.value : ''; if (s.selectedIndex < 0) s.selectedIndex = 0; } } else { app.innerHTML = html; app.dataset.v = vk; scrollTo(0, 0); const m = $('#app>main'); if (!Motion.calm()) Motion.run(m, [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], 320, 'cubic-bezier(.2,.8,.2,1)'); } AudioManager.scene();
   Stage.sync(); if (fk && !modal && !same) [...document.querySelectorAll(`[data-a="${fk[0]}"]`)].find(b => b.dataset.v === fk[1])?.focus({ preventScroll: true });
 }
-function deckGrid(cur, act, filt = '') {
-  const f = norm(filt), ds = allDecks().filter(d => !f || norm(d.name + ' ' + (d.tag || '') + ' ' + (d.clan || '')).includes(f)), g = (t, l) => l.length ? `<h3 style="margin-top:18px">${t}</h3><div class="decks">${l.map(d => { const c = cover(d); return `<button class="deck ${cur === d.id ? 'on' : ''}" data-a="${act}" data-v="${esc(d.id)}">${c ? `<img class="art" loading="lazy" alt="" src="${esc(c.img)}">` : ''}<span>${esc(d.name)}<small>${d.pre ? esc(d.tag) : Decks.split(d).nl + ' library cards'}</small></span></button>`; }).join('')}</div>` : '';
-  return g('My decks', ds.filter(d => !d.pre)) + g('Current preconstructed', ds.filter(d => d.main)) + g('Classic preconstructed', ds.filter(d => d.pre && !d.main)) || '<p class="sub" style="margin-top:20px">No deck with that name.</p>';
+function deckGrid(cur, act, filt = '', arch = '') {
+  const f = norm(filt), ds = allDecks().filter(d => !f || norm(d.name + ' ' + (d.tag || '') + ' ' + (d.clan || '') + ' ' + (d.arch || '')).includes(f)), g = (t, l) => l.length ? `<h3 style="margin-top:18px">${t}</h3><div class="decks">${l.map(d => { const c = cover(d); return `<button class="deck ${cur === d.id ? 'on' : ''}" data-a="${act}" data-v="${esc(d.id)}">${c ? `<img class="art" loading="lazy" alt="" src="${esc(c.img)}">` : ''}<span>${esc(d.name)}<small>${d.twd ? esc(d.arch + ' · ' + d.clan) : d.pre ? esc(d.tag) : Decks.split(d).nl + ' library cards'}</small></span></button>`; }).join('')}</div>` : '';
+  const twd = g('Tournament Winning Decks', ds.filter(d => d.twd && (!arch || d.arch === arch)));
+  return (arch ? twd : g('My decks', ds.filter(d => !d.pre)) + twd + g('Current preconstructed', ds.filter(d => d.main)) + g('Classic preconstructed', ds.filter(d => d.pre && !d.main && !d.twd))) || '<p class="sub" style="margin-top:20px">No deck with that name.</p>';
 }
 function vPlay() {
   const d = Decks.get(S.deck), opt = allDecks().map(x => `<option value="${esc(x.id)}">${esc(x.name)}${x.pre ? ' · ' + esc(x.tag) : ''}</option>`).join('');
@@ -40,7 +41,7 @@ function vPlay() {
 }
 function vDecks() {
   if (S.edit) return vEdit();
-  return `<header class="top"><h1>Decks</h1></header><section class="glass pad" style="margin-top:20px"><div class="row"><input type="search" id="find" data-i="find" placeholder="Search by name or clan" value="${esc(S.find)}" aria-label="Search decks" style="flex:1 1 240px;width:auto"><button class="btn" data-a="newdeck">New Deck</button><button class="btn pri" data-a="import">Import List</button></div>${deckGrid(null, 'open', S.find)}</section>`;
+  return `<header class="top"><h1>Decks</h1></header><section class="glass pad" style="margin-top:20px"><div class="row"><input type="search" id="find" data-i="find" placeholder="Search by name or clan" value="${esc(S.find)}" aria-label="Search decks" style="flex:1 1 240px;width:auto"><button class="btn" data-a="newdeck">New Deck</button><button class="btn pri" data-a="import">Import List</button></div><div class="row" style="margin-top:14px"><span class="lab">Tournament Winning Decks</span>${seg('arch', [['', 'All'], ...TWD_ARCHS.map(a => [a, a])], S.arch)}</div>${deckGrid(null, 'open', S.find, S.arch)}</section>`;
 }
 // ---------- partida (a mesa fica em table.js)
 async function startGame(again) {
@@ -80,7 +81,7 @@ const mPlayer = i => () => { const p = G.ps[i]; return sheet(`<h2>${esc(p.name)}
 // ---------- eventos
 const set = (k, v) => { S[k] = v; saveCfg(); render(); }, keep = () => { if (!S.edit.pre) Decks.save(S.edit); };
 Object.assign(A, {
-  view: v => { S.view = v; S.edit = null; S.find = ''; render(); scrollTo(0, 0); if (v === 'online') Net.lobby(); if (v === 'lineage') Book.load(); if (v === 'admin') { Book.load(); Adm.load(); } }, pick: v => set('deck', v), foes: v => set('foes', +v), lvl: v => set('lvl', +v), watch: () => set('watch', !S.watch), start: () => startGame(), again: () => startGame(), rematch: () => startGame('again'), resume: () => resume(), credits: () => { modal = mCredits; G ? renderTable() : render(); }, askquit: () => { modal = mQuit; renderTable(); },
+  view: v => { S.view = v; S.edit = null; S.find = ''; render(); scrollTo(0, 0); if (v === 'online') Net.lobby(); if (v === 'lineage') Book.load(); if (v === 'admin') { Book.load(); Adm.load(); } }, pick: v => set('deck', v), arch: v => { S.arch = v; render(); }, foes: v => set('foes', +v), lvl: v => set('lvl', +v), watch: () => set('watch', !S.watch), start: () => startGame(), again: () => startGame(), rematch: () => startGame('again'), resume: () => resume(), credits: () => { modal = mCredits; G ? renderTable() : render(); }, askquit: () => { modal = mQuit; renderTable(); },
   import: () => { modal = mImport; render(); $('#itxt').focus(); }, close: () => { const b = backTo; modal = null; Sound.emit('ui', { kind: 'close' }); G ? renderTable() : render(); if (b) setTimeout(() => document.querySelector(b)?.focus({ preventScroll: true }), 30); }, card: v => { modal = mCard(DB.cards[v]); G ? renderTable() : render(); hidePeek(); },
   doimport: () => { const r = Decks.parse($('#itxt').value), n = Object.keys(r.cards).length; if (!n) { $('#imsg').textContent = 'No card recognised. Check that each name has a quantity before it.'; return; } if (r.miss.length && !A.warned) { A.warned = 1; $('#imsg').textContent = `Not found: ${r.miss.join('; ')}. Fix the list, or press Import again to go on without them.`; return; } A.warned = 0; const d = { id: 'm' + Date.now(), name: $('#iname').value.trim() || r.name || 'Imported deck', cards: r.cards }; Decks.save(d); S.deck = d.id; saveCfg(); modal = null; S.view = 'decks'; S.edit = d; render(); scrollTo(0, 0); },
   newdeck: () => { S.edit = { id: 'm' + Date.now(), name: 'New deck', cards: {} }; Lib.reset(); Lib.pick = null; keep(); render(); }, open: v => { const d = Decks.get(v); if (!d) return A.view('decks'); S.edit = JSON.parse(JSON.stringify(d)); Lib.reset(); Lib.tab = 'cards'; Lib.pick = cover(S.edit)?.id || null; render(); scrollTo(0, 0); }, back: () => { S.edit = null; render(); },
