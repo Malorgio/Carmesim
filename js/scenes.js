@@ -206,18 +206,20 @@ const Cena = {
     const c = this.on; if (!c?.done) return ''; const more = c.mode !== 'tour' && c.i < this.list.length - 1, B = (a, l, m) => `<button class="opt ${m ? 'main' : ''}" data-a="${a}">${l}</button>`;
     return `<section class="ask" aria-live="polite"><h2>${esc(c.sc.end(c))}</h2><div class="opts">${more ? B('scnext', 'Next scene', 1) : ''}${c.mode === 'game' ? B('scback', 'Back to the match', !more) : B('scplay', 'Play now', !more)}${c.mode === 'hub' ? B('scback', 'Main menu') : ''}</div></section>`;
   },
+  // Inclinação do alvo em graus: as cartas da mão ficam em leque, e o contorno precisa acompanhar.
+  tilt(el) { let a = 0; for (let e = el; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e), m = s.transform; if (m.startsWith('matrix(')) { const v = m.slice(7).split(','); a += Math.atan2(+v[1], +v[0]) * 180 / Math.PI; } if (s.rotate.endsWith('deg')) a += parseFloat(s.rotate) || 0; } return Math.abs(a) < .05 ? 0 : a; },
   // Destaque ancorado no alvo; some assim que o gesto é feito. Só lê posições e move por transform.
   loop(c) {
-    if (this.on !== c) return; const t = c.done || modal ? null : c.sc.tip(c), el = t?.[0], r = el?.getBoundingClientRect(); let k = document.getElementById('coach');
+    if (this.on !== c) return; const t = c.done || modal ? null : c.sc.tip(c), at = t?.[0], el = (at?.matches('.slot') && at.querySelector('.card')) || (at?.matches('.gem') && at.querySelector('.glass2')) || at, r = el?.getBoundingClientRect(); let k = document.getElementById('coach');
     if (!r?.width) { if (k) k.hidden = true; } else {
-      if (!k) { k = document.body.appendChild(document.createElement('div')); k.id = 'coach'; k.innerHTML = '<i></i><p role="status"></p>'; } k.hidden = false; const [ring, p] = k.children, w = r.width + 18, h = Math.min(r.height, innerHeight - r.top) + 18, key = [r.left, r.top, w, h].map(Math.round).join();
-      if (p.textContent !== t[1]) p.textContent = t[1]; if (k._k !== key) { k._k = key; ring.style.cssText = `width:${w}px;height:${h}px;transform:translate(${r.left - 9}px,${r.top - 9}px)`; }
+      if (!k) { k = document.body.appendChild(document.createElement('div')); k.id = 'coach'; k.innerHTML = '<i></i><p role="status"></p>'; } k.hidden = false; const [ring, p] = k.children, a = this.tilt(el), w = a ? el.offsetWidth : r.width, h = a ? el.offsetHeight : r.height, key = [r.left, r.top, w, h, a * 10].map(Math.round).join();
+      if (p.textContent !== t[1]) p.textContent = t[1]; if (k._k !== key) { k._k = key; ring.style.cssText = `width:${w}px;height:${h}px;border-radius:${getComputedStyle(el).borderRadius};transform:translate(${r.left + (r.width - w) / 2}px,${r.top + (r.height - h) / 2}px) rotate(${a}deg)`; }
       const pw = p.offsetWidth, ph = p.offsetHeight, side = r.top > innerHeight * .7 && r.right + 20 + pw < innerWidth - (innerWidth < 821 ? 4 : 270), x = side ? r.right + 20 : Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2)), below = r.top < innerHeight * .45, y = side ? r.top + 8 : below ? Math.min(innerHeight - ph - 8, r.bottom + 20) : Math.max(8, r.top - ph - 22); p.style.transform = `translate(${x}px,${y}px)`;
     }
     setTimeout(() => requestAnimationFrame(() => this.loop(c)), 50);
   }
 };
-const mScenes = () => sheet(`<h2>Quick tutorial</h2><p class="sub">${G && !Cena.on ? 'Your match waits exactly as it is.' : 'One rule per scene, about a minute each.'}</p>${[...new Set(Cena.list.map(s => s.g))].map(g => `<h3 class="scg">${g}</h3><div class="list">${Cena.list.map((s, i) => s.g === g ? `<button data-a="scene" data-v="${i}"><span class="sp">${i + 1}. ${s.t}</span><span class="small">Open</span></button>` : '').join('')}</div>`).join('')}<div class="row"><button class="btn pri" data-a="close">Close</button></div>`);
+const mScenes = () => sheet(`<h2>Quick tutorial</h2><p class="sub">${G && !Cena.on ? 'Your match waits exactly as it is.' : 'One rule per scene, about a minute each.'}</p>${[...new Set(Cena.list.map(s => s.g))].map(g => `<h3 class="scg">${g}</h3><div class="list">${Cena.list.map((s, i) => s.g === g ? `<button data-a="scene" data-v="${i}"><i class="sn" aria-hidden="true">${i + 1}</i><span class="sp">${s.t}</span></button>` : '').join('')}</div>`).join('')}<div class="row"><button class="btn pri" data-a="close">Close</button></div>`);
 Object.assign(A, {
   scenes: () => { modal = mScenes; G ? renderTable() : render(); }, scene: v => Cena.open(+v, Cena.on?.mode), scnext: () => Cena.open(Cena.on.i + 1, Cena.on.mode), scback: () => Cena.close(), scplay: () => Cena.close('play'),
   scskip: () => { const c = Cena.on; if (c.mode === 'tour' && c.i < 2) Cena.open(c.i + 1, 'tour'); else Cena.close(c.mode === 'tour' ? 'play' : ''); }
