@@ -1,6 +1,6 @@
 const $ = (s, r = document) => r.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const S = { view: 'jogar', deck: null, foes: 4, lvl: 1, watch: false, seats: ['', '', '', ''], find: '', speed: 1, color: false, calm: false, gfx: 'full', again: false, score: 'carmesim', mute: false, vol: { master: .8, music: .55, sfx: .8, amb: .45 }, ts: 1, cs: 1, pv: 2, edit: null, add: '', arch: '', ...store.get('ml-cfg', {}) };
 const saveCfg = () => store.set('ml-cfg', { deck: S.deck, foes: S.foes, lvl: S.lvl, watch: S.watch, seats: S.seats, speed: S.speed, color: S.color, calm: S.calm, gfx: S.gfx, again: S.again, score: S.score, mute: S.mute, vol: S.vol, ts: S.ts, cs: S.cs, pv: S.pv });
 const SPEED = [['Relaxed', 1.7], ['Normal', 1], ['Fast', .4], ['Instant', 0]], BOTN = ['Ravenna', 'Otto', 'Lydia', 'Cassius', 'Mirela', 'Darius', 'Ines', 'Benedict'];
