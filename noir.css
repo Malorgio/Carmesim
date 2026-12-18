@@ -234,3 +234,4 @@ body:has(.g-hub){--aged:#c9c2b2;--silver:#c9c2b2;--gold:#c9c2b2;--brass:#8f897a;
 .mi.first{color:#ece7da}
 @media(max-width:820px){.ilogo{width:86vw}.iphrase{font-size:clamp(18px,5.4vw,26px)}}
 .ictl .lnk:focus-visible{outline:1px solid #8f897a;outline-offset:4px}
+.scg{margin:16px 0 4px;font:400 14px var(--disp);letter-spacing:.16em;text-transform:uppercase;color:var(--aged,#c9c2b2)}
