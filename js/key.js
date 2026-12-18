@@ -20,8 +20,9 @@ const Key = {
   on: null, m: [0, 0], mt: [0, 0], z: 1.04, b: 0, e: 1, g: 0, c: 1, f: 0,
   tex(gl) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.img); gl.generateMipmap(gl.TEXTURE_2D); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); gl.activeTexture(gl.TEXTURE0); return t; },
   load() { return this.lp ||= new Promise(r => { if (typeof Image === 'undefined' || !window.PLATE) return r(); const i = new Image(); i.onload = () => { this.img = i; r(); }; i.onerror = () => r(); i.src = PLATE; }); },
-  // How the picture is framed on each screen: sharp for the opening and the menu, far and soft behind lists.
-  frame() { const menu = !!$('.mesa.gate,.intro'), hub = !!$('.g-hub'); return { b: menu ? 0 : 3.4, e: menu ? (hub ? 1.12 : .86) : .46, f: innerWidth < 821 ? -.10 : hub ? .02 : 0 }; },
+  // How the picture is framed on each screen: sharp for the opening and the menu, present but
+  // softened behind lists so the high-resolution art still reads in every menu.
+  frame() { const menu = !!$('.mesa.gate,.intro'), hub = !!$('.g-hub'); return { b: menu ? 0 : 1.1, e: menu ? (hub ? 1.12 : .86) : .58, f: innerWidth < 821 ? -.10 : hub ? .02 : 0 }; },
   step(dt, live) {
     const k = live ? 1 - Math.exp(-dt * 2.6) : 1, w = this.frame(), T = Stage.t; let z = live ? 1.045 + .018 * Math.sin(T * .06) : 1.045, e = w.e, c = 1, g = 0;
     if (this.on) { const t = (performance.now() - this.on.t0) / 1000, r = (a, b) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); }; z = 1.20 - .15 * r(0, 8.6); e = 1.25 * r(.5, 3.2); c = r(2.1, 4.8); g = r(3.9, 4.5) * (1 - .72 * r(4.6, 7)); Object.assign(this, { z, e, c, g, b: 2.2 * (1 - r(.3, 2.6)) }); }

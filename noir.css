@@ -6,7 +6,7 @@
 html:not(.gl){--gl:rgb(22 10 12/.95);--gl2:rgb(18 8 10/.97)}@media(prefers-reduced-transparency:reduce){:root{--gl:rgb(22 10 12/.96);--gl2:rgb(18 8 10/.97)}}
 ::selection{background:#8f101c}#bg{background:radial-gradient(80% 60% at 50% 0,#2a0a0f,transparent 100%),#090607}
 /* without WebGL the same art stands still */
-html:not(.gl) body:has(.gate,.intro,.boot2) #bg{background:linear-gradient(90deg,rgb(9 6 7/.45),transparent 60%),var(--plate) 40% 50%/cover}html:not(.gl) body:has(.gate,.intro) #bg{filter:brightness(1.7)}html:not(.gl) body:has(#app>main) #bg{background:linear-gradient(rgb(9 6 7/.82),rgb(9 6 7/.9)),var(--plate) 50% 50%/cover}html:not(.gl) .gate .top3d{background:none}html:not(.gl) .gate .stone{display:none}
+html:not(.gl) body:has(.gate,.intro,.boot2) #bg{background:linear-gradient(90deg,rgb(9 6 7/.45),transparent 60%),var(--plate) 40% 50%/cover}html:not(.gl) body:has(.gate,.intro) #bg{filter:brightness(1.7)}html:not(.gl) body:has(#app>main) #bg{background:linear-gradient(rgb(9 6 7/.58),rgb(9 6 7/.74)),var(--plate) 50% 50%/cover}html:not(.gl) .gate .top3d{background:none}html:not(.gl) .gate .stone{display:none}
 .gl body:has(#app>main) #app{background:linear-gradient(rgb(9 6 7/.30),rgb(9 6 7/.52))}.gate .mote{display:none}
 /* ---- loading */
 .boot2{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:22px;padding:24px;text-align:center;background:linear-gradient(rgb(9 6 7/.5),rgb(9 6 7/.78)),var(--plate,none) 40% 50%/cover #090607;color:var(--ink2)}

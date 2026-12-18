@@ -24,6 +24,12 @@
 <div id="app"><section class="boot2" role="status" aria-label="Loading Carmesim"><i class="bglow"></i><div class="blogo"></div><div class="bbar"><i id="bfill"></i></div><p id="bmsg">Opening the gates</p><p class="bq" id="bq"></p></section></div>
 <script src="data/plate.js"></script>
 <script>
+// The cathedral and logo as CSS variables too, so the loading screen, the prologue and the
+// no-WebGL fallback paint the same embedded art the shader uses (data/plate.js).
+document.documentElement.style.setProperty('--plate', 'url("' + PLATE + '")');
+document.documentElement.style.setProperty('--logo', 'url("' + LOGO + '")');
+</script>
+<script>
 // Real progress: each step moves the line when its file or task has finished. Nothing waits on purpose.
 window.Boot = { p: 0, at(p, t) { this.p = p; const f = document.getElementById('bfill'), m = document.getElementById('bmsg'); if (f) f.style.transform = 'scaleX(' + p + ')'; if (m && t) m.textContent = t; }, done() { this.at(1, ''); }, fail(t) { const m = document.getElementById('bmsg'); if (m) { m.textContent = t + ' '; const b = document.createElement('button'); b.className = 'btn pri'; b.textContent = 'Try Again'; b.onclick = () => location.reload(); m.append(b); } } };
 document.getElementById('bq').textContent = ['Every debt outlives the one who owes it.', 'The old do not fear the dark. They furnished it.', 'A city is a table, and no one leaves it full.', 'Blood remembers what the stones were told to forget.', 'Smile at your prey. Never turn from your predator.', 'The candle burns down. The hand that lit it does not.'][Math.random() * 6 | 0];
