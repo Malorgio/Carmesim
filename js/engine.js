@@ -149,7 +149,8 @@ class Game {
     const { h, m, r } = o; p.hand = p.hand.filter(x => x !== h); if (!keep) p.ash.push(h);
     p.stats.played[h.c.id] = (p.stats.played[h.c.id] || 0) + 1; m?.used?.add(h.c.n);
     this.log(`${m ? this.name(m) : p.name} plays ${h.c.n}${brief(r.e, r.k) ? ` (${brief(r.e, r.k)})` : ''}.`, 'card'); this.ui?.onCard?.(h.c, p, r, m);
-    const cx = m && await this.countered(p, h, r, m), [b, q] = cx && cx !== 'paid' ? [0, 0] : this.cost(h.c, m, r.e);
+    const cx = m && await this.countered(p, h, r, m); let [b, q] = cx && cx !== 'paid' ? [0, 0] : this.cost(h.c, m, r.e);
+    if (!cx && this.cb && r.k === 'C' && m) { const side = this.cb.S.find(x => x.m === m); if (side?.cTax) b += side.cTax; if (side?.ie && b > 0) { b--; side.ie = 0; } }
     if (m && !cx) this.paid(m, h.c); if (cx === 'paid') { this.blood(m, -b); this.pool(p, -q); }
     if (cx) { o.cx = 1; o.e = {}; if (keep) p.ash.push(h); } else { if (m) this.blood(m, -(b + (r.e.extra || 0))); this.pool(p, -q); if (m && this.a?.m === m) for (const [d] of r.req) this.a.ds.add(d); }
     if (this.cb?.trap !== undefined && m) this.cb.trap = 3; const cap = p.perms.find(x => x.e.capuchin && x.h !== h); if (cap) { if (--cap.n <= 0) { p.perms = p.perms.filter(x => x !== cap); p.ash.push(cap.h); } }
@@ -496,7 +497,7 @@ class Game {
     if (a.res === 'ok' && a.gp) this.pool(p, a.gp);
     if (a.res === 'ok' && !a.rc) for (const x of m.att) if (x.e.perfect && !m.onceQ) { m.onceQ = true; this.blood(m, 1); }
     if (!m.gone && a.fm && a.res === 'ok' && m.locked && m.blood > 0) { const q = await this.choose(p, `Forced March: burn 1 blood to unlock ${this.name(m)}?`, ['Unlock'], { v: () => (m.blood > 2 ? 2 : -1), none: 'No' }); if (q) { this.blood(m, -1); m.locked = false; } }
-    if (!m.gone) await this.mods(a, 'after'); for (const x of [...this.scs('acted')]) await x.e.sc.acted(this, x, a); await this.check();
+    for (const f of a.after) await f(); if (!m.gone) await this.mods(a, 'after'); for (const x of [...this.scs('acted')]) await x.e.sc.acted(this, x, a); await this.check();
     m.oM = m.oPr = m.noEq = m.ceR = m.noCE = m.allA = m.strC = 0; for (const x of a.int.keys()) x.noS = x.oM = x.noEq = 0; for (const q of this.alive()) if (q.debt.includes('end')) { q.debt = q.debt.filter(x => x !== 'end'); await this.refill(q); }
   }
   // Reações de quem está prestes a entrar em combate com um vampiro agente (Obedience)
@@ -530,7 +531,7 @@ class Game {
   icept(b, a) { return this.st(b, 'int') + (a.k === 'polit' ? this.st(b, 'intPol') : 0) + (a.k === 'bleed' && a.tp === b.ctrl ? this.st(b, 'intMe') : 0) + (a.k === 'bleed' ? this.st(b, 'intBleed') : 0) + (a.dir && a.tp === b.ctrl ? this.st(b, 'intDir') : 0) + (a.int.get(b) || 0); }
   far(b, a) { const f = b.e.anyBlk; return typeof f === 'function' ? f(this, b, a) : f; }
   bcost(b, a) { let n = b.e.bkC || 0; for (const x of a.bb) if (typeof x === 'number' ? !b.ally : !this.lv(b, x.no)) n += x.n || x; for (const s of this.srcs(a.m)) n += s.e.sc?.bcost?.(this, b, a) || 0; return n; }
-  mayBlock(b, a) { const c = this.bcost(b, a); return this.ok(b) && (!b.locked || a.woke.has(b)) && !a.failed.has(b) && !a.noBlk.has(b) && !this.srcs(b).some(s => s.e.noBlk || (s.e.nbV && !a.m.ally)) && !(a.noV && !b.ally) && !(a.e?.noTi && this.title(b)) && !(a.nbAl && b.ally) && !b.e.nbk?.(this, b, a) && !this.srcs(a.m).some(s => s.e.nb?.(this, b, a)) && !(c && (b.ally || b.blood < c)) && !this.btax(b, a).no && b !== a.m && b.expT !== this.turnNo; }
+  mayBlock(b, a) { const c = this.bcost(b, a); return this.ok(b) && (!b.locked || a.woke.has(b)) && !a.failed.has(b) && !a.noBlk.has(b) && !this.srcs(b).some(s => s.e.noBlk || (s.e.nbV && !a.m.ally)) && !(a.noV && !b.ally) && !(a.e?.noTi && this.title(b)) && !(a.nbAl && b.ally) && !b.e.nbk?.(this, b, a) && !this.srcs(a.m).some(s => s.e.nb?.(this, b, a)) && !(c && b.blood < c + (b.ally ? 1 : 0)) && !this.btax(b, a).no && b !== a.m && b.expT !== this.turnNo; }
   // Other prices of a block attempt: blood or life, top card of the library
   btax(b, a) { const r = { life: 0, lib: 0 }; for (const x of [...this.scs('btax')]) { const z = x.e.sc.btax(this, x, b, a) || {}; r.life += z.life || 0; r.lib += z.lib || 0; } if (a.btax) { const z = a.btax(b) || {}; r.life += z.life || 0; } if (r.life && b.blood < r.life + (b.ally ? 1 : 0) + (b.ally ? 0 : this.bcost(b, a))) r.no = 1; if (r.lib && b.ctrl.lib.length < r.lib) r.no = 1; return r; }
   awake(p, a) { return this.ready(p).filter(m => !m.locked || a.woke.has(m)); }
@@ -568,7 +569,7 @@ class Game {
           continue;
         }
         const c = this.bcost(b, a); if (c) { this.blood(b, -c); this.log(`${this.name(b)} burns ${c} blood to attempt to block.`); } if (!b.fake) { const z = this.btax(b, a); if (z.life) { if (b.ally) b.blood -= z.life; else this.blood(b, -z.life); this.log(`${this.name(b)} burns ${z.life} to attempt to block.`); } for (let i = 0; i < z.lib; i++) p.ash.push(p.lib.pop()); }
-        const r = await this.duel(a, b); if (a.end) return 'end'; if (r) { a.blocker = b; a.fa = a.fa.filter(x => x !== b); return 'blocked'; }
+        const r = await this.duel(a, b); if (a.end) return 'end'; if (r) { if (a.stCancel && await this.choose(a.p, 'Stone Travel: cancel the resulting combat?', ['Cancel combat'], { v: () => (Bot.fight(this, a.m, b) < 0 ? 3 : -1), none: 'Fight' })) { a.end = true; this.log('Stone Travel cancels the combat.'); return 'end'; } a.blocker = b; a.fa = a.fa.filter(x => x !== b); return 'blocked'; }
         a.failed.add(b); this.log(`${this.name(b)} fails to block.`); for (const x of [...this.srcs(a.m), ...(b.fake ? [] : this.srcs(b))]) await x.e.sc?.failB?.(this, x, b, a); if (a.lockF) b.locked = true;
       }
     }
@@ -638,7 +639,8 @@ class Game {
     if (k === 'bleed') {
       let n = a.bleed(); const sp = m.att.find(x => x.e.spy && x.tp === a.tp); if (sp && n > 0 && !a.spy) { n += 2; this.drop(sp); } if (a.spy) n = 0; if (e.maxBl) n = Math.min(n, e.maxBl); if (n > 2 && a.tp.perms.some(x => x.e.maxBleed)) { n = 2; this.log('Protected Resources limits the bleed to 2.'); }
       if (n > 0) {
-        this.pool(a.tp, -n); p.stats.bleed += n; this.edge = a.noEdge ? null : p; this.log(`${a.tp.name} burns ${n} pool.${a.noEdge ? '' : ` ${p.name} has the Edge.`}`, 'bad'); this.ui?.onHit?.(a.tp, n, 'bleed');
+        this.pool(a.tp, -n); p.stats.bleed += n; a.bledN = n;
+        if (e.enthrall && m.blood > 0 && p.crypt.length && await this.choose(p, 'Enthrall: burn 1 blood to draw from your crypt?', ['Draw'], { v: () => (p.unc.length < 2 ? 2.5 : .5), none: 'No' })) { this.blood(m, -1); this.crypt1(p); } this.edge = a.noEdge ? null : p; this.log(`${a.tp.name} burns ${n} pool.${a.noEdge ? '' : ` ${p.name} has the Edge.`}`, 'bad'); this.ui?.onHit?.(a.tp, n, 'bleed');
         if (e.bleedDisc) for (let i = 0; i < e.bleedDisc && a.tp.hand.length; i++) this.toAsh(a.tp, await this.pickDisc(a.tp, 'Discard a card'), true);
         if (e.onBlood) this.blood(m, e.onBlood); if (e.onLockT) { const x = await this.choose(a.tp, 'Propaganda: lock which of your minions?', this.ready(a.tp).filter(x => !x.locked), { v: x => -this.cap(x) || -1 }); if (x) x.locked = true; }
         if (e.onPool) this.pool(p, e.onPool); await this.check(); await this.refill(a.tp); if (e.onUnl) m.locked = false; if (e.onDraw) { for (let i = 0; i < e.onDraw; i++) this.draw1(p); await this.refill(p); }
@@ -828,7 +830,7 @@ class Game {
   dmg0(s, S) { return (S.hand !== undefined ? Math.max(0, this.str(s.m) + s.str + s.rs + S.hand) : S.dmg || 0) + (S.pot && s.potB && !S.dodge && !S.ce ? s.potB : 0); }
   async hit(C, S, first) {
     C.ph = 'damage'; await this.beat(300);
-    const [x, y] = S; if (S.some(s => s.strike?.ce)) { C.on = false; this.log('Combat ends before strikes.'); for (const s of S) if (s.strike?.ce && s.strike.aft && C.range === 'close' && this.ok(s.opp.m)) await this.damage(s.opp.m, s.strike.aft, false, null, true); return; }
+    const [x, y] = S; if (S.some(s => s.strike?.ce)) { C.on = false; this.log('Combat ends before strikes.'); for (const s of S) { if (s.strike?.ce && s.strike.aft && C.range === 'close' && this.ok(s.opp.m)) await this.damage(s.opp.m, s.strike.aft, false, null, true); if (s.strike?.ceStun && C.range === 'close' && this.ok(s.opp.m)) { this.stun(s.opp.m); this.log(`${this.name(s.opp.m)} is stunned.`); } } return; }
     const dod = S.map(s => s.strike?.dodge), go = async list => {
       const D = []; for (const i of list) {
         const s = S[i], t = s.opp, K = s.strike; if (!K || K.none || (K.dodge && !K.both) || (dod[i ^ 1] && !K.nd && !s.ndr && !s.m.e.ndF?.(this, s, K))) continue;
