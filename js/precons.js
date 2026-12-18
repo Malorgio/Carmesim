@@ -44,7 +44,7 @@
     'Corporate Hunting Ground': e => ({ ...e, perm: 1, minst: undefined, hg: 1, hgc: 'vampire' }),
     'Arcanum Chapterhouse, Alexandria': e => ({ ...perm(e, { eachUnlock: (g, p, x) => { if (p === x.p || (p !== g.next(x.p) && p !== g.prev(x.p))) return; const n = p.perms.filter(y => y.e.hg || /\bhunting ground\b/i.test(y.c.n)).length; if (n) { g.pool(p, -n); g.log(`${x.c.n}: ${p.name} burns ${n} pool.`, 'bad'); } } }), mv: (g, p) => (new Set([g.next(p), g.prev(p)]).size && [g.next(p), g.prev(p)].some(q => q.perms.some(y => y.e.hg)) ? 4 : .5) }),
     'Palla Grande': e => ({ ...perm(e, { stat: (g, x, m, k) => (k === 'bleed' && clan(m, 'toreador antitribu') ? 1 : 0), discEnd: (g, x, p) => { if (p === x.p && --x.n <= 0) g.drop(x); } }), b: undefined, start: 3, mv: (g, p) => vamps(g, p).filter(m => clan(m, 'toreador antitribu')).length * 1.6 - .5 }),
-    'The Path of Blood': e => ({ ...e, perm: 1, dc: undefined, dcA: [{ n: 1, bo: 1, f: (c, g, m) => clan(m, 'banu haqim') && (c.dr.includes('qui') || c.modes?.some(r => r.req.some(q => q[0] === 'qui'))) }], burnAct: { who: 'minion', st: 0 }, mv: 2.5, part: 1 }), // falta: 1 de dano em quem a queima
+    'The Path of Blood': e => ({ ...e, perm: 1, dc: undefined, dcA: [{ n: 1, bo: 1, f: (c, g, m) => clan(m, 'banu haqim') && (c.dr.includes('qui') || c.modes?.some(r => r.req.some(q => q[0] === 'qui'))) }], burnAct: { who: 'minion', st: 0, dmgAct: 1 }, mv: 2.5 }),
     'Elysium: The Arboretum': e => ({ ...perm(e, endFight('camarilla')), polBurn: 1 }), 'Purchase Pact': e => ({ ...perm(e, endFight('sabbat')), polBurn: 1 }),
     'Rötschreck': e => ({ oot: 1, rot: 1 }),
     // ---------- votações
