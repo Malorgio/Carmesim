@@ -30,7 +30,7 @@ class Game {
   openHand(q, viewer, until, src) { this.reveal(q, viewer, src); (this.openH = this.openH || []).push({ q, viewer, until }); }
   crypt1(p) { if (!p.crypt.length) return false; const h = p.crypt.pop(); p.unc.push({ u: h.u, c: h.c, blood: 0 }); return true; }
   hmax(p) { let n = 7; for (const x of [...p.perms, ...p.ready.filter(m => !m.torpor)]) n += (x.e.b?.hand || 0) + (x.e.sc?.hand?.(this, x, p) || 0); for (const x of p.perms) if (x.e.capuchin) n += x.n; for (const x of this.scs('handAll')) n += x.e.sc.handAll(this, x, p) || 0; return n + (p.handP || 0) + (p.tmpHand || 0) + p.handX; }
-  async refill(p) {
+  async refill(p) { if (this.a?.m.e.skidmark && this.a.p === p && !this.a.done) return;
     if (p.out || (this.a?.p === p && this.a.m.e.noDraw && !this.a.m.gone)) return; const mx = Math.max(0, this.hmax(p) - p.debt.length - p.perms.filter(x => x.e.nrp).length);
     const before = p.hand.length; while (p.hand.length < mx && p.lib.length) this.draw1(p); if (this.a?.p === p && this.a.m.att?.some(x => x.e.learjet) && p.hand.length > before) { this.draw1(p); while (p.hand.length > this.hmax(p)) this.toAsh(p, await this.pickDisc(p, 'Learjet: discard a card'), true); } if (p.infernalP && this.cb && p.hand.length > before) { this.draw1(p); while (p.hand.length > this.hmax(p)) this.toAsh(p, await this.pickDisc(p, 'Infernal Pursuit: discard down to hand size'), true); }
     while (p.hand.length > this.hmax(p)) this.toAsh(p, await this.pickDisc(p, 'Over hand size: discard a card'), true);
@@ -83,7 +83,7 @@ class Game {
   title(m) { return m.tc ? '' : m.title || ''; }
   votes(m) { return VOTES[this.title(m)] || 0; }
   isClan(m, c) { if (!c) return true; c = c.toLowerCase().replace(/^(ready|titled camarilla) /, s => /titled/.test(s) ? 'titled ' : '').trim(); if (/^(minion|acting vampire)$/.test(c)) return true; if (/^vampire/.test(c)) return !m.ally; if (/titled/.test(c)) return !!this.title(m); if (VOTES[c]) return this.title(m) === c; if (['camarilla', 'sabbat', 'anarch', 'independent'].includes(c.replace(' vampire', ''))) return m.sect === c.replace(' vampire', ''); const sc = c.match(/^(camarilla|sabbat|anarch|independent) (.+)$/); if (sc) return m.sect === sc[1] && norm(m.c.clan) === norm(sc[2]); return norm(m.c.clan) === norm(c); }
-  sees(m, r) { // requisitos do modo para o servo
+  sees(m, r) { if (m.e.mataHari) return true; // requisitos do modo para o servo
     const e = r.e;
     if (m.ally && r.req.length && !(m.e.playD && ['AM', 'R', 'C'].includes(r.k) && r.req.every(([d, l]) => m.e.playD.includes(d) && l === 1))) return false; if (m.ally && r.req.length) return !e.rt && !e.rs && !(e.rc && !(m.e.asCap >= e.rc)) && !e.rinf && !e.rbh && !e.rns;
     if (r.req.length && !(r.alt ? r.req.some(([d, l]) => this.lv(m, d) >= l) : r.req.every(([d, l]) => this.lv(m, d) >= l))) return false;
@@ -282,7 +282,7 @@ class Game {
     if (this.edge === p) { p.pool++; this.log(`${p.name} gains 1 pool from the Edge.`); }
     const fed = this.fed, dr = new Set();
     for (const x of [...p.perms]) {
-      if (x.e.hg) { const c = this.ready(p).filter(m => !m.ally && this.isClan(m, x.e.hgc) && !fed.has(m) && m.blood < this.cap(m) && (!x.e.hg0 || !m.blood)); if (c.length) { const o = await this.ask(p, { q: 'feed', t: `${x.c.n}: who gains ${x.e.hg} blood?`, opts: [...c.map(m => ({ k: 'm', m, ref: m.u, label: this.name(m) })), PASS('Nobody')] }); if (!o.pass) { this.blood(o.m, x.e.hg); fed.add(o.m); this.log(`${this.name(o.m)} gains ${x.e.hg} blood from ${x.c.n}.`); } } }
+      if (x.e.hg && !(this.ready(this.prev(p)).some(m => m.e.klaus) && x.p === this.next(this.prev(p)))) { const c = this.ready(p).filter(m => !m.ally && this.isClan(m, x.e.hgc) && !fed.has(m) && m.blood < this.cap(m) && (!x.e.hg0 || !m.blood)); if (c.length) { const o = await this.ask(p, { q: 'feed', t: `${x.c.n}: who gains ${x.e.hg} blood?`, opts: [...c.map(m => ({ k: 'm', m, ref: m.u, label: this.name(m) })), PASS('Nobody')] }); if (!o.pass) { this.blood(o.m, x.e.hg); fed.add(o.m); this.log(`${this.name(o.m)} gains ${x.e.hg} blood from ${x.c.n}.`); } } }
       if (x.e.drain && !(x.e.dr1 && dr.has(x.c.n))) { dr.add(x.c.n); this.pool(this.next(p), -x.e.drain); this.log(`${x.c.n}: ${this.next(p).name} burns ${x.e.drain} pool.`, 'bad'); }
       if (x.e.income) this.pool(p, x.e.income);
       if (x.e.jack) { this.pool(p, -1); x.n++; }
