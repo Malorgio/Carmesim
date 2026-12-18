@@ -7,11 +7,47 @@ const Bot = {
     return best;
   },
   pass(g, p, q) { return q.q === 'strike' ? -9 : 0; },
+  // Arquétipo do próprio deck pelas assinaturas do playgroup (contagem de módulos)
+  archOf(deck) {
+    if (deck._arch) return deck._arch;
+    const { li } = Decks.split(deck); let pa = 0, vote = 0, bleedA = 0, bleedM = 0, stealth = 0, combat = 0, react = 0, intc = 0, allies = 0;
+    for (const [c, n] of li) { parseCard(c);
+      if (c.ty.includes('Political Action')) pa += n;
+      if (c.ty.includes('Ally') || c.ty.includes('Retainer')) allies += n;
+      for (const r of c.modes) { const e = r.e;
+        if (r.k === 'AM' && e.votes) vote += n;
+        if (r.k === 'A' && e.act?.t === 'bleed') bleedA += n;
+        if (r.k === 'AM' && e.bl) bleedM += n;
+        if ((r.k === 'AM' || r.k === 'A') && (e.st || e.bst)) stealth += n;
+        if (r.k === 'C') combat += n;
+        if (r.k === 'R') { react += n; if (e.int) intc += n; }
+      }
+    }
+    const bleed = bleedA + bleedM;
+    deck._arch = pa >= 8 || pa + vote >= 14 ? 'vote' : bleed >= 8 && stealth >= 14 && combat < 20 ? 'stealth-bleed' : bleedM >= 8 && bleedA >= 8 && stealth <= 8 ? 'powerbleed' : react >= 16 && intc >= 8 && bleed <= 2 ? 'wall' : combat >= 28 && bleed >= 9 ? 'grinder' : combat >= 28 && bleed <= 8 ? 'combat' : allies >= 8 ? 'swarm' : 'toolbox';
+    return deck._arch;
+  },
+  arch(g, p) { return p.legacyBot ? 'legacy' : this.archOf(p.deck); },
+  // dano esperado do predador no próximo turno (bleeds prontos + votos)
+  predDmg(g, p) { const pred = g.prev(p); return g.ready(pred).filter(m => !m.locked).reduce((s, m) => s + Math.max(0, g.bleed(m)), 0) + Math.min(3, this.tv(g, pred) > this.tv(g, p) ? 2 : 0); },
   // Nota de um roteiro de carta: número fixo ou função
   sv(g, p, q, o, S) { const v = typeof S.v === 'function' ? S.v(g, q.a || q.C, o.m, q.s || q.b) : S.v ?? 1; return v - this.cost(g, o); },
   // Quanto dói deixar esta carta adversária resolver
   diVal(g, p, c) {
-    const a = g.a, C = g.cb, r = c.r, e = r.e, foe = c.p, prey = g.next(p); if (foe === prey && r.k !== 'R' && r.k !== 'C') return -1;
+    const a = g.a, C = g.cb, r = c.r, e = r.e, foe = c.p, prey = g.next(p);
+    if (!p.legacyBot) { // critério do Marcelino: reforça a presa > prejudica direto > resposta barata > custo de oportunidade
+      let v = 0; const reinforcesPrey = foe === prey && (r.k === 'M' || r.k === 'A' || r.k === 'E' || r.k === 'L');
+      if (reinforcesPrey) v += 2.6;
+      if (r.k === 'P') v += e.pol?.t === 'alloc' ? 2.6 : 3;
+      if (r.k === 'AM' && a?.k === 'bleed' && a.tp === p) v += (e.bl ? a.bleed() + e.bl >= p.pool ? 30 : e.bl * 1.1 : 0) + (e.st ? (a.bleed() >= p.pool - 2 ? 25 : a.bleed() * .6) : 0);
+      if (r.k === 'R' && a?.p === p) v += e.bounce ? a.bleed() * 1.1 : e.int ? this.worth(g, a) * .5 : 0;
+      if (r.k === 'C' && C) { const s = C.S.find(s => s.p === p); v += s && (e.strike?.agg || e.strike?.ko) ? this.val(s.m) * .5 : e.grap ? 2.2 : .3; }
+      if (r.k === 'A') v += 1.4; if (r.k === 'L') v += 2; if (r.k === 'E') v += .4;
+      if (/villein|dreams of the sphinx/i.test(c.h.c.n)) v -= 3; // não gastar cancelamento nisso
+      if (this.predDmg(g, p) >= 4 && foe !== g.prev(p)) v -= 1.2; // guardar espaço p/ Archon/DI do predador
+      return v;
+    }
+    if (foe === prey && r.k !== 'R' && r.k !== 'C') return -1;
     if (r.k === 'P') return e.pol?.t === 'alloc' ? 2.2 : 2.5; if (r.k === 'AM' && a?.k === 'bleed' && a.tp === p) return (e.bl ? a.bleed() + e.bl >= p.pool ? 30 : e.bl * .9 : 0) + (e.st ? (a.bleed() >= p.pool - 2 ? 25 : a.bleed() * .5) : 0);
     if (r.k === 'R' && a?.p === p) return e.bounce ? a.bleed() * .9 : e.int ? this.worth(g, a) * .4 : 0; if (r.k === 'C' && C) { const s = C.S.find(s => s.p === p); return s && (e.strike?.agg || e.strike?.ko) ? this.val(s.m) * .4 : .2; }
     return { A: 1.2, E: .8, L: 1.8 }[r.k] ?? .3;
@@ -19,7 +55,15 @@ const Bot = {
   cost(g, o) { if (!o.h) return .3; const [b, q] = g.cost(o.h.c); return .35 + b * .8 + q * .9; },
   val(m) { return m.ally ? 2 + m.blood : m.c.cap * .7 + (VOTES[m.title] || 0) + m.att.length; },
   // ameaça de bloqueio contra uma ação
-  risk(g, p, m, st, dir, tp) { const qs = dir ? [tp] : [g.next(p), g.prev(p)]; let r = 0; for (const b of qs.flatMap(q => g.ready(q))) if (!b.locked) { const i = g.st(b, 'int'); r = Math.max(r, i >= st ? .55 : i === st - 1 ? .25 : .1); } const help = p.hand.filter(h => h.c.modes.some(x => x.k === 'AM' && x.e.st && g.can(m, h.c, x))).length; return r * Math.max(.2, 1 - help * .3); },
+  risk(g, p, m, st, dir, tp) { const qs = dir ? [tp] : [g.next(p), g.prev(p)]; let r = 0; for (const b of qs.flatMap(q => g.ready(q))) if (!b.locked) { const i = g.st(b, 'int'); r = Math.max(r, i >= st ? .55 : i === st - 1 ? .25 : .1); } const help = p.hand.filter(h => h.c.modes.some(x => x.k === 'AM' && x.e.st && g.can(m, h.c, x))).length; if (p.legacyBot) return r * Math.max(.2, 1 - help * .3);
+    // conta em sequência: blockers desvirados em fila + margem de surpresa vs stealth total jogável
+    const blockers = qs.flatMap(q => g.ready(q)).filter(b => !b.locked).map(b => g.st(b, 'int')).sort((a, b) => b - a);
+    if (!blockers.length) return .02;
+    const stHand = p.hand.reduce((s, h) => s + Math.max(0, ...h.c.modes.filter(x => x.k === 'AM' && x.e.st && g.can(m, h.c, x)).map(x => x.e.st)), 0);
+    const cover = st + stHand, need = blockers[0] + 1; // +1 surpresa (wake/location)
+    let seq = cover > need ? .08 : cover === need ? .3 : cover === need - 1 ? .55 : .72;
+    if (blockers.length > 1 && blockers[1] >= cover - 1) seq = Math.min(.92, seq + .12); // segundo blocker também alcança
+    return Math.max(r * .5, seq); },
   // valor de um resultado político para p
   polVal(g, p, d) { const prey = g.next(p), pred = g.prev(p); let v = 0; for (const [q, n] of d) if (!q.out && n) { const kill = q.pool + n <= 0; if (q === p) v += n * 1.3 - (kill ? 100 : 0); else if (q === prey) v += -n * 1.1 + (kill ? 40 : 0); else v += (q === pred ? -.45 : -.15) * n - (kill ? (g.prev(q) === p ? -40 : 14) : 0); } return v; },
   power(g, s, long) { const m = s.m; let b = long ? 0 : g.str(m) + s.str; for (const x of g.srcs(m)) { const S = x.e.strike; if (S && (S.r || !long)) b = Math.max(b, S.dmg || (S.hand !== undefined ? g.str(m) + S.hand : 0)); } if (s.p && !s.hid) for (const h of s.p.hand) for (const r of h.c.modes) if (r.k === 'C' && r.e.strike && g.can(m, h.c, r) && (r.e.strike.r || !long)) b = Math.max(b, r.e.strike.dmg || (r.e.strike.hand !== undefined ? g.str(m) + r.e.strike.hand : 0)); return b; },
@@ -30,7 +74,14 @@ const Bot = {
     switch (q.q) {
       case 'di': return this.diVal(g, p, q.ctx) - 2.2 - (p.pool < 6 ? 1 : 0); case 'cx': return (q.ctx.r.e.strike ? 1.6 : q.ctx.r.k === 'R' ? 2.4 : 1.2) - this.cost(g, o);
       case 'aim': return 1.6 - this.cost(g, o); case 'obey': return 1.2 + this.threat(g, p, a) * .5 - this.fight(g, q.b, a.m) * .5 - this.cost(g, o);
-      case 'discard': case 'discardPhase': case 'peek': { if (o.k === 'event') return typeof e.evV === 'function' ? e.evV(g, p) : e.evV ?? 1.5; if (o.x) return this.useVal(p, o); const c = o.h.c, dup = p.hand.filter(h => h.c.id === c.id).length; if (q.q === 'peek') return c.cost ? 2 : 1; const use = this.usable(g, p, c); return (q.q === 'discardPhase' ? -1.2 : 0) + (use ? 0 : 2.5) + (c.modes.some(r => r.ok) ? 0 : 4) + (dup - 1) * .7 + (c.modes.some(r => r.e.uniq) && g.holds(p, c) ? 3 : 0) + (c.modes.some(r => r.e.g1) && g.onceG.has(c.n) ? 5 : 0); }
+      case 'discard': case 'discardPhase': case 'peek': { if (o.k === 'event') return typeof e.evV === 'function' ? e.evV(g, p) : e.evV ?? 1.5; if (o.x) return this.useVal(p, o); const c = o.h.c, dup = p.hand.filter(h => h.c.id === c.id).length; if (q.q === 'peek') return c.cost ? 2 : 1; const use = this.usable(g, p, c); let prot = 0;
+        if (!p.legacyBot) { const wake = c.modes.some(r => r.e.wake || r.e.okLocked), bounce = c.modes.some(r => r.e.bounce), red = c.modes.some(r => r.e.reduce);
+          if (wake || bounce) prot -= 4; else if (red) prot -= 1.5;
+          const stN = p.hand.filter(h => h.c.modes.some(r => r.k === 'AM' && r.e.st)).length, cbN = p.hand.filter(h => h.c.ty.includes('Combat')).length;
+          if (c.modes.some(r => r.k === 'AM' && r.e.st) && stN > 3) prot += 1.2;
+          if (c.ty.includes('Combat') && cbN > 3) prot += 1;
+          if (c.ty.includes('Master') && g.cost(c)[1] > p.pool - 4) prot += 2; }
+        return prot + (q.q === 'discardPhase' ? -1.2 : 0) + (use ? 0 : 2.5) + (c.modes.some(r => r.ok) ? 0 : 4) + (dup - 1) * .7 + (c.modes.some(r => r.e.uniq) && g.holds(p, c) ? 3 : 0) + (c.modes.some(r => r.e.g1) && g.onceG.has(c.n) ? 5 : 0); }
       case 'withdraw': return p.pool < 8 ? 3 : -3; case 'contest': return o.k === 'yes' ? (p.pool > 8 ? 2 : -2) : 0; case 'contestT': return o.k === 'yes' ? (q.m.blood > 2 ? 2 : -1) : 0;
       case 'feed': return 2 + (g.cap(o.m) - o.m.blood) * .3 - o.m.blood * .2; case 'dreams': return 1.5; case 'trouble': return q.v.length; case 'jack': return o.k === 'pool' ? (p.pool > 12 ? 1 : 0) : o.m.blood > 3 ? 1.2 : -1;
       case 'doll': return o.k === 'in' ? (q.m.blood > 2 ? 2 : p.pool < 5 ? 3 : -1) : -2;
@@ -41,7 +92,12 @@ const Bot = {
       case 'action': return o.x && !o.m ? this.useVal(p, o) : this.actVal(g, p, o, prey, pred);
       case 'target': { const t = o.x, k = q.o.k; if (k === 'sc') return q.o.act.tv ? q.o.act.tv(g, p, t) : t.ctrl === prey || t.p === prey || t === prey ? 3 : 1; if (t === prey) return 6; if (k === 'fight') return this.fight(g, q.o.m, t) + (t.ctrl === prey ? 2 : t.ctrl === pred ? 1 : 0); if (k === 'unc') return t.blood + 3 - (t.c.cap - t.blood) * .3; if (k === 'search') return g.cost(t.c)[1] + (t.c.modes[0].e.strike ? 2 : 1); return (t.p || t.ctrl) === prey ? 3 : 1; }
       case 'ann': return 1 - this.cost(g, o) - (e.selfAgg ? 2 : 0) + (a.k === 'bleed' ? .6 : 0);
-      case 'bleedMod': { const b = a.bleed(), n = o.n || e.bl || 0, kill = b + n >= a.tp.pool; if (b >= a.tp.pool) return -5; return (kill ? 30 : n * (a.tp === prey ? 1.3 : .1)) - this.cost(g, o) - (a.m.blood - (o.h ? g.cost(o.h.c)[0] : 0) < 1 ? 1.5 : 0); }
+      case 'bleedMod': { const b = a.bleed(), n = o.n || e.bl || 0, kill = b + n >= a.tp.pool; if (b >= a.tp.pool) return -5; let v = (kill ? 30 : n * (a.tp === prey ? 1.3 : .1)) - this.cost(g, o) - (a.m.blood - (o.h ? g.cost(o.h.c)[0] : 0) < 1 ? 1.5 : 0);
+        if (!p.legacyBot && !kill) { const cap = a.m.ally ? 0 : g.cap(a.m);
+          if (cap > 5 && b + n >= 4) v -= 2 + (b + n - 3) * .8; // teto 3 c/ vampiro caro: Archon Investigation
+          if (cap <= 5 && b + n >= 4) v += .8; // isca de Archon com barato
+          if (a.tp.pool > 12 && n >= 3) v -= .8; } // guardar modificador grande p/ turno do oust
+        return v; }
       case 'after': return e.unl ? 2 : 2 - this.cost(g, o); case 'unlockAfter': return 2;
       case 'block': if (o.k === 'hell') return this.threat(g, p, a) - (a.stealth() > 2 ? 9 : 0); return this.blockVal(g, p, q, o.tg ? { ...o, m: o.tg } : o, prey);
       case 'raiseSt': { const need = g.icept(q.b, a) - a.stealth() + 1, n = (o.n || e.st || 0) + (e.bint || 0) + (e.fail ? 9 : 0), v = this.worth(g, a); if (e.endAct) return .2; const tot = p.hand.reduce((s, h) => s + Math.max(0, ...h.c.modes.filter(r => r.k === 'AM' && r.e.st && !r.e.after && g.can(a.m, h.c, r)).map(r => r.e.st)), 0); return (n >= need ? v : tot >= need ? v * .7 : -2) - this.cost(g, o) - Math.max(0, n - need) * .3; }
@@ -82,7 +138,18 @@ const Bot = {
       case 'anarch': v = -2 + (p.hand.some(h => h.c.cr.includes('Anarch') || h.c.modes.some(x => x.e.rs === 'anarch')) ? 3.5 : 0); break;
       case 'burnPerm': v = o.x.e.jack ? 5 + o.x.n : o.x.e.noBlk && o.x.m?.ctrl === p ? 5 : o.x.e.drain && g.next(o.x.p) === p ? 6 : 1; if (o.x.p === p && !o.x.m) v = -9; break; case 'stealPerm': v = 3; break;
     }
-    const def = g.ready(p).filter(x => !x.locked).length <= 1 && g.ready(pred).length > 1 && p.pool < 12 && o.k !== 'leave' ? 1.6 : 0;
+    let def = g.ready(p).filter(x => !x.locked).length <= 1 && g.ready(pred).length > 1 && p.pool < 12 && o.k !== 'leave' ? 1.6 : 0;
+    if (!p.legacyBot) { const A = this.arch(g, p);
+      if (o.k === 'bleed') v += A === 'stealth-bleed' || A === 'powerbleed' ? .3 : A === 'wall' ? -.4 : A === 'vote' ? -.5 : 0;
+      if (o.k === 'polit') v += A === 'vote' ? .5 : A === 'stealth-bleed' ? -.8 : 0;
+      if (o.k === 'fight') v += A === 'combat' || A === 'grinder' ? .4 : A === 'wall' ? .3 : -.5;
+      if (o.k === 'recruit' || o.k === 'employ') v += A === 'swarm' ? 1.5 : 0;
+      // isca: ação barata de coadjuvante antes do bleed principal contra intercept desvirado
+      if (o.k !== 'bleed' && o.dir && g.ready(prey).some(b => !b.locked && g.st(b, 'int') >= 0) && p.hand.some(h => h.c.modes.some(x => x.k === 'AM' && x.e.bl)) && g.ready(p).some(x => x !== m && !x.locked && g.bleed(x) > 0)) v += .9;
+      // último defensor (Dominate/wake) não vira à toa no turno do predador
+      const defenders = g.ready(p).filter(x => !x.locked && (g.lv(x, 'dom') || p.hand.some(h => h.c.modes.some(r => r.e.wake && g.can(x, h.c, r)))));
+      if (defenders.length <= 1 && defenders.includes(m) && o.k !== 'leave' && this.predDmg(g, p) >= 3) def += 1.2;
+    }
     return v * (1 - r * .7) - r * 1.2 - c[0] * .5 - c[1] * .9 - (p.pool - c[1] < 4 && c[1] ? 6 : 0) - (bloodAfter < 1 && o.k !== 'hunt' ? 1.5 : 0) - low * .4 * (o.k !== 'hunt' && o.k !== 'leave') - def;
   },
   tv(g, p) { return g.ready(p).reduce((s, m) => s + g.votes(m), 0) + (g.edge === p ? 1 : 0); },
@@ -92,6 +159,12 @@ const Bot = {
     const a = q.a, t = this.threat(g, p, a), b = o.m, gap = a.stealth() - g.icept(b, a), help = p.hand.reduce((s, h) => s + Math.max(0, ...h.c.modes.filter(r => r.k === 'R' && r.e.int && !r.e.onlyLocked && g.can(b, h.c, r)).map(r => r.e.int)), 0);
     if (gap > help) return o.k === 'play' && a.k === 'bleed' && a.tp === p && p.hand.some(h => h.c.modes.some(r => r.e.bounce && g.can(b, h.c, r))) ? t - 2 : -4;
     const f = this.fight(g, b, a.m); let v = t + f * .6 - (gap > 0 ? .8 : 0) - (g.cur !== g.prev(p) && a.k !== 'polit' ? .5 : 0); if (a.k === 'bleed' && a.tp === p && a.bleed() >= p.pool) v += 20; if (a.k === 'leave') v += 1.5;
+    if (!p.legacyBot) {
+      if (f < 0) v -= this.val(b) * .35; // vampiro chave em torpor custa turnos, não só sangue
+      if (a.k === 'bleed' && a.tp === p && p.pool <= 8) v += 3; // pool baixo bloqueia até bleed de 1
+      if (a.k === 'polit' && a.tp !== p && g.cur !== g.prev(p)) v -= 1; // não gastar defensor em votação que não mira seu pool
+      if (a.k === 'polit' && g.cur === g.prev(p)) v += 1.5; // bloquear política do predador
+    }
     return v - 1 - (o.k === 'play' ? .9 + this.cost(g, o) * .5 : 0);
   },
   // How much p wants the referendum to pass (negative: to fail)
@@ -107,10 +180,17 @@ const Bot = {
   },
   infVal(g, p, o, prey) {
     if (o.x) return this.useVal(p, o); const rd = g.ready(p).length, tot = p.ready.reduce((s, m) => s + (m.ally ? 1 : m.c.cap), 0), act = p.unc.filter(u => !g.holds(p, u.c));
-    if (o.k === 'inf') { const u = o.un, need = u.c.cap - u.blood, f = act.reduce((b, x) => (this.want(g, p, x) > this.want(g, p, b) ? x : b), act[0] || u); if (u !== f) return -3; const reserve = rd === 0 ? 3 : rd < 2 ? 8 : 11 + (tot > 20 ? 5 : 0); if (p.pool - need < reserve - 2 && p.pool <= reserve) return -2; return p.pool - 1 < reserve ? -1 : 3; }
+    if (o.k === 'inf') { const u = o.un, need = u.c.cap - u.blood, f = act.reduce((b, x) => (this.want(g, p, x) > this.want(g, p, b) ? x : b), act[0] || u); if (u !== f) return -3; const reserve = (rd === 0 ? 3 : rd < 2 ? 8 : 11 + (tot > 20 ? 5 : 0)) + (p.legacyBot ? 0 : Math.min(3, this.predDmg(g, p))); if (p.pool - need < reserve - 2 && p.pool <= reserve) return -2; return p.pool - 1 < reserve ? -1 : 3; }
     if (o.k === 'crypt') return !act.some(u => u.blood < u.c.cap) && p.pool > 10 && tot < 24 ? 3.5 : -3; if (o.k === 'merge') return 4; if (o.k === 'back') return g.holds(p, o.un.c) ? 3 : p.pool < 4 && rd ? 2 : -5; return 0;
   },
-  want(g, p, u) { const need = u.c.cap - u.blood; return u.blood * 1.6 - Math.abs(u.c.cap - (p.ready.length ? 6 : 5)) * .5 - need * .4 + (u.c.title ? 1 : 0); }
+  want(g, p, u) { const need = u.c.cap - u.blood; let v = u.blood * 1.6 - Math.abs(u.c.cap - (p.ready.length ? 6 : 5)) * .5 - need * .4 + (u.c.title ? 1 : 0);
+    if (!p.legacyBot) { const A = this.arch(g, p), first = !p.ready.length;
+      if ((A === 'combat' || A === 'grinder') && first) v += u.c.cap * .35; // rusher chave primeiro
+      if ((A === 'stealth-bleed' || A === 'wall' || A === 'swarm')) v += Math.max(0, 7 - u.c.cap) * .5; // baratos primeiro
+      if (A === 'powerbleed') v += first ? u.c.cap * .3 : Math.max(0, 7 - u.c.cap) * .6; // motor, depois barato p/ bloquear
+      if (A === 'vote') v += (VOTES[(u.c.title || '').toLowerCase()] || 0) * 1.2;
+    }
+    return v; }
 };
 
 // ---------- laboratório: muitas partidas seguidas, sem tela

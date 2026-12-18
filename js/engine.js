@@ -14,7 +14,7 @@ class Game {
     this.ps = seats.map((s, i) => {
       const { cr, li } = Decks.split(s.deck), exp = l => shuffle(l.flatMap(([c, n]) => Array.from({ length: n }, () => ({ u: this.uid++, c }))));
       for (const [c] of [...cr, ...li]) parseCard(c);
-      return { i, name: s.name, bot: s.bot, lvl: s.lvl ?? 1, deck: s.deck, pool: 30, lib: exp(li), crypt: exp(cr), hand: [], unc: [], ready: [], perms: [], ash: [], out: false, vp: 0, debt: [], first: true, ootUsed: false, mpa: 0, dpa: 0, xmpa: 0, veil: 0, handX: 0, polBan: new Set(), lastT: 0, stats: { played: {}, disc: {}, bleed: 0, votes: 0, ousts: 0, outRound: 0 } };
+      return { i, name: s.name, bot: s.bot, lvl: s.lvl ?? 1, deck: s.deck, legacyBot: s.legacyBot, pool: 30, lib: exp(li), crypt: exp(cr), hand: [], unc: [], ready: [], perms: [], ash: [], out: false, vp: 0, debt: [], first: true, ootUsed: false, mpa: 0, dpa: 0, xmpa: 0, veil: 0, handX: 0, polBan: new Set(), lastT: 0, stats: { played: {}, disc: {}, bleed: 0, votes: 0, ousts: 0, outRound: 0 } };
     });
     for (const p of this.ps) { for (let i = 0; i < 7; i++) this.draw1(p); for (let i = 0; i < 4; i++) this.crypt1(p); }
   }
@@ -39,7 +39,7 @@ class Game {
   // Escolha genérica dos roteiros de carta: v dá a nota do bot.
   async choose(p, t, list, { v = () => 1, label = x => this.lab(x), none } = {}) { if (!list.length) return null; const o = await this.ask(p, { q: 'sc', t, opts: [...list.map(x => ({ k: 'sc', it: x, ref: x?.u, label: label(x), v: v(x) })), ...(none ? [PASS(none)] : [])] }); return o.pass ? null : o.it; }
   lab(t) { return t.c ? t.c.n + (t.blood !== undefined && t.c.k ? ` (${t.blood}/${this.cap(t)})` : '') + (t.p && t.e?.isLoc ? ` (${t.p.name})` : '') : t.name ?? String(t); }
-  *scs(k) { for (const q of this.ps) if (!q.out) { for (const x of [...q.perms]) if (x.e.sc?.[k]) yield x; for (const m of [...q.ready]) { if (!m.torpor && m.e.sc?.[k]) yield m; for (const a of [...m.att]) if (a.e.sc?.[k]) yield a; } } }
+  *scs(k) { for (const q of this.ps) if (!q.out) { for (const x of [...q.perms]) if (x?.c && x.e.sc?.[k]) yield x; for (const m of [...q.ready]) { if (!m.torpor && m.e?.sc?.[k]) yield m; for (const a of [...(m.att || [])]) if (a?.c && a.e.sc?.[k]) yield a; } } }
   sum(p, k) { let n = 0; for (const x of [...p.perms, ...this.ready(p)]) n += x.e.b?.[k] || 0; return n; }
   toAsh(p, h, disc) { p.hand = p.hand.filter(x => x !== h); p.ash.push(h); if (disc) p.stats.disc[h.c.id] = (p.stats.disc[h.c.id] || 0) + 1; }
   async ask(p, q) {
@@ -79,7 +79,7 @@ class Game {
   mute(a, foe) { if (!a.c.ty.includes('Retainer')) return false; if (foe?.e.noRet) return true; return /\banimal\b/i.test(a.c.x) && this.ps.some(q => q.ready.some(x => x.e.noAni && (this.a?.m === x || this.cb?.S?.some(s => s.m === x)))); }
   str(m) { return Math.max(0, (m.ally ? m.e.s0 ?? 1 : 1) + this.st(m, 'str')); }
   bleed(m) { return Math.max(0, (m.ally ? m.e.b0 ?? 0 : 1) + this.st(m, 'bleed') + this.st(m, 'bleedBleed')); }
-  srcs(m) { if (!m) return []; return [m, ...m.att]; }
+  srcs(m) { if (!m) return []; return [m, ...(m.att || []).filter(x => x && x.c)]; }
   title(m) { return m.tc ? '' : m.title || ''; }
   votes(m) { return VOTES[this.title(m)] || 0; }
   isClan(m, c) { if (!c) return true; c = c.toLowerCase().replace(/^(ready|titled camarilla) /, s => /titled/.test(s) ? 'titled ' : '').trim(); if (/^(minion|acting vampire)$/.test(c)) return true; if (/^vampire/.test(c)) return !m.ally; if (/titled/.test(c)) return !!this.title(m); if (VOTES[c]) return this.title(m) === c; if (['camarilla', 'sabbat', 'anarch', 'independent'].includes(c.replace(' vampire', ''))) return m.sect === c.replace(' vampire', ''); const sc = c.match(/^(camarilla|sabbat|anarch|independent) (.+)$/); if (sc) return m.sect === sc[1] && norm(m.c.clan) === norm(sc[2]); return norm(m.c.clan) === norm(c); }
@@ -125,7 +125,7 @@ class Game {
   multi(m, c, k) { const rs = c.modes.filter(r => r.k === k && r.ok && this.sees(m, r)), e = Object.assign({}, ...rs.map(r => r.e)); if (e.act) { const acts = rs.map(r => r.e.act).filter(Boolean); e.act = { ...acts[0], n: Math.max(...acts.map(a => a.n || 0)) }; e.bst = Math.max(0, ...rs.map(r => r.e.bst || 0)); } return { ...rs[0], e }; }
   second(m, c, r) { return r.e.multi && c.modes.find(z => z.k === r.k && z.ok && this.sees(m, z)) !== r; }
   xs(m, r) { const [k, mul, add, min, max] = r.e.X, o = []; for (let x = min; x <= Math.min(max, m.blood); x++) o.push({ ...r, e: { ...r.e, [k]: mul * x + add, extra: x } }); return o; }
-  plays(p, kind, ms, test) {
+  plays(p, kind, ms, test) { if (!p) return [];
     const o = [], seen = new Set(); if (kind === 'AM' && this.a?.noAM) return o; if (kind === 'R') ms = ms.filter(m => !m.e.noReac && !this.a?.noReact?.has(m) && !(m.blindBy === this.a?.m && m.blindTurn === this.turnNo));
     for (const h of p.hand) {
       if (seen.has(h.c.id)) continue; seen.add(h.c.id);
@@ -476,7 +476,7 @@ class Game {
     a.bleed = () => { const n = Math.max(0, this.bleed(a.m) + this.st(a.m, 'vs') + a.n + a.adds); return a.capBleed ? Math.min(1, n) : n; };
     a.stealth = () => a.st - (a.dir && this.ps.some(q => q.perms.some(x => x.e.natGuard)) ? 1 : 0) + this.st(a.m, 'st') + (o.k === 'hunt' ? this.st(a.m, 'stHunt') : 0) + (o.k === 'polit' ? this.st(a.m, 'stPol') : 0) + (!a.dir ? this.st(a.m, 'stUnd') : 0);
     o.tgt = tm; o.ec = this.acost(m, o);
-    if (o.k === 'bleed') { m.bled = true; } if (o.k === 'polit') m.pol = true; if (p.veil > 0) { p.veil--; a.st++; }
+    if (o.k === 'bleed') { m.bled = true; if (!a.tp) a.tp = prey; } if (o.k === 'polit') m.pol = true; if (p.veil > 0) { p.veil--; a.st++; }
     m.locked = true; this.acted++; if (o.h) { p.hand = p.hand.filter(x => x !== o.h); m.used.add(o.h.c.n); p.stats.played[o.h.c.id] = (p.stats.played[o.h.c.id] || 0) + 1; this.ui?.onCard?.(o.h.c, p, o.r, m); for (const [d] of o.r?.req || []) a.ds.add(d); }
     this.log(`${this.name(m)}: ${o.label}${tm ? ' → ' + (tm.c ? tm.c.n.split(',')[0] : tm.name) : ''}.`, 'act'); await this.beat(900);
     if (o.h?.c?.x && /\bfrenzy\b/i.test(o.h.c.x) && tm && tm.att && !tm.ally && tm.ctrl && tm.ctrl !== p) { const q = tm.ctrl, h2 = q.hand.find(x => x.c.modes.some(r => r.e.cxFrenzy && this.can(tm, x.c, r) && this.pays(q, tm, x.c, 0, r.e))); if (h2) { const r2 = h2.c.modes.find(r => r.e.cxFrenzy); const oo = await this.ask(q, { q: 'cx', t: `${o.h.c.n} is played on ${this.name(tm)}. Cancel it with ${h2.c.n}?`, opts: [{ k: 'play', h: h2, r: r2, e: r2.e, m: tm, ref: h2.u, label: h2.c.n, v: 2 }, PASS('Allow')] }); if (!oo.pass) { await this.use(q, oo); p.ash.push(o.h); m.locked = was; if (o.k === 'bleed') m.bled = false; if (o.k === 'polit') m.pol = false; this.log(`${o.h.c.n} is canceled.`); await this.refill(p); return; } } }
@@ -656,7 +656,7 @@ class Game {
       if (o.pass) continue; q.ootUsed = true; await this.use(q, o, true); const x = this.addPerm(q, h, { boon: 1 }); x.boonTarget = a.tp; a.boon = { q, x }; this.log(`${q.name} plays Major Boon for ${a.tp.name}.`, 'big'); }
   }
   async bleedReact(a) {
-    const p = a.tp; let wide = 0;
+    const p = a.tp; if (!p) return 'no'; let wide = 0;
     for (let g = 0; g < 6; g++) {
       const os = this.plays(p, 'R', this.ready(p), (e, m, h) => { const up = !m.locked || a.woke.has(m); if (e.poll || e.afterBlk || e.obey || e.forO || e.anyBlk) return false; if (e.bounce) return up && !(e.yng && ((a.m.ally && e.yng !== 'ally') || (!a.m.ally && this.cap(a.m) >= this.cap(m)))) && !(e.bto && (this.prev(p) !== a.p || this.alive().length < 3)) && this.alive().some(q => q !== p && q !== a.p) && !m.used.has(h.c.n + a.m.u + this.acted); if (e.reduce) return up && a.bleed() > 0 && !(e.yng && !a.m.ally && this.cap(a.m) >= this.cap(m)) && !m.used.has(h.c.n + a.m.u + this.acted); if (e.moleFail) return up && !a.m.ally && this.cap(a.m) < this.cap(m) && a.m.sect !== 'anarch'; if (e.hideHeart) return up && !a.hideHeartUsed; return e.wake && !up && !e.int && !wide && this.reactOK(e, m, a, p) && this.ready(p).length && !m.used.has(h.c.n + '*'); });
       for (const x of [...this.ready(p), ...p.perms]) for (const z of x.e.sc?.redir?.(this, p, x, a) || []) os.push({ k: 'sc', ref: x.u, v: 1, ...z, label: `${x.c.n}: ${z.label}` });
@@ -939,7 +939,7 @@ class Game {
     return false;
   }
   async damage(m, n, agg, s, unp, defer, fx) {
-    if (!m) return 0; const n0 = n; this.lastPrevFor = 0;
+    if (!m || !m.c) return 0; m.e = m.e || {}; const n0 = n; this.lastPrevFor = 0;
     if (agg && (s?.nAg || this.srcs(m).some(x => x.e.nAg))) agg = false;
     const p = m.ctrl, foe = s?.opp?.m, C0 = this.cb || {}; this.inf = 0; if (foe && m.e.immF?.(foe)) n = 0; if (foe && m.e.aggF?.(foe)) agg = true; if (n > 0 && s && !unp) for (const x of [...this.scs('prevent')]) if ((!agg || x.e.pvAg) && (x.ctrl || x.m?.ctrl || x.p) === p && n > 0) n = await x.e.sc.prevent(this, x, m, n); if (m.e.red && s && n) n -= m.e.red; if (m.e.immN && !agg) n = 0; if (s?.marble && n && (!agg || s.marble > 1)) { if (s.mbl) n = 0; else n = Math.min(n, 1); }
     if (!unp && s && n > 0) {
@@ -947,10 +947,10 @@ class Game {
       for (let i = 0; i < 6 && n > 0; i++) {
   if (s.mettle && s.mettleR !== C0.r && m.blood > 0 && await this.choose(p, `Superior Mettle: burn 1 blood to prevent all damage from the initial strike?`, ['Burn 1 blood'], { v: () => (n > 1 ? 3 : -1), none: 'Take it' })) { this.blood(m, -1); s.mettleR = C0.r; n = 0; }
   if (s.celPrev && m.blood > 0 && await this.choose(p, `Burn 1 blood (Celerity) to prevent all damage from this strike?`, ['Burn 1 blood'], { v: () => (n > 1 ? 3 : -1), none: 'Take it' })) { this.blood(m, -1); s.celPrev = 0; n = 0; }
-        const os = [...this.plays(p, 'C', [m], (e, x, h) => (e.prev || e.prevX !== undefined || e.prevHalf || e.prevHalfComb) && !(e.one && s.cu.has(h.c.n)) && !e.cx && !(e.noAgg && agg) && !(s.noFor && h.c.dr.includes('for')) && !(e.prevHalfComb && s.rock)), ...this.plays(p, 'C', this.ready(p).filter(x => x !== m && !x.ally && !x.locked), e => e.touchSup)]; for (const x of m.att) if (x.e.burnPv && !(agg && x.e.burnPvNA)) os.push({ k: 'sc', pv: x.e.burnPv, x, ref: m.u, label: `Burn ${x.c.n}: prevent ${x.e.burnPv > 50 ? 'all' : x.e.burnPv}`, v: agg || n > m.blood ? 5 : n > 1 ? 1.2 : -1 }); for (const x of this.srcs(m)) for (const z of x.e.sc?.pvO?.(this, x, s, n, agg) || []) os.push({ k: 'sc', ref: m.u, v: agg || n > m.blood ? 5 : 1, ...z, label: `${x.c.n}: ${z.label}` }); for (const x of this.scs('pvAny')) for (const z of x.e.sc.pvAny(this, x, s, n, agg) || []) os.push({ k: 'sc', ref: x.u, v: 1, ...z, label: `${x.c.n}: ${z.label}` }); if (!os.length) break;
-        const o = await this.ask(p, { q: 'prevent', n, agg, m, t: `${this.name(m)} is about to take ${n} damage${agg ? ' aggravated' : ''}. Prevent?`, opts: [...os, PASS('Take the damage')] }); if (o.pass) break; if (o.run) { await o.run(); n = Math.max(0, n - o.pv); this.log(`${this.name(m)} prevents ${o.pv > 50 ? 'all damage' : o.pv}.`); continue; } if (o.pv) { this.drop(o.x); this.log(`${this.name(m)} burns ${o.x.c.n} and prevents damage.`); n = Math.max(0, n - o.pv); continue; }
+        const os = [...this.plays(p, 'C', [m], (e, x, h) => (e.prev || e.prevX !== undefined || e.prevHalf || e.prevHalfComb) && !(e.one && s.cu.has(h.c.n)) && !e.cx && !(e.noAgg && agg) && !(s.noFor && h.c.dr.includes('for')) && !(e.prevHalfComb && s.rock)), ...this.plays(p, 'C', this.ready(p).filter(x => x !== m && !x.ally && !x.locked), e => e.touchSup)]; for (const x of m.att || []) if (x?.c && x.e.burnPv && !(agg && x.e.burnPvNA)) os.push({ k: 'sc', pv: x.e.burnPv, x, ref: m.u, label: `Burn ${x.c.n}: prevent ${x.e.burnPv > 50 ? 'all' : x.e.burnPv}`, v: agg || n > m.blood ? 5 : n > 1 ? 1.2 : -1 }); for (const x of this.srcs(m)) for (const z of x.e.sc?.pvO?.(this, x, s, n, agg) || []) os.push({ k: 'sc', ref: m.u, v: agg || n > m.blood ? 5 : 1, ...z, label: `${x.c.n}: ${z.label}` }); for (const x of this.scs('pvAny')) for (const z of x.e.sc.pvAny(this, x, s, n, agg) || []) os.push({ k: 'sc', ref: x.u, v: 1, ...z, label: `${x.c.n}: ${z.label}` }); if (!os.length) break;
+        const o = await this.ask(p, { q: 'prevent', n, agg, m, t: `${this.name(m)} is about to take ${n} damage${agg ? ' aggravated' : ''}. Prevent?`, opts: [...os, PASS('Take the damage')] }); if (o.pass) break; if (o.run) { await o.run(); n = Math.max(0, n - o.pv); this.log(`${this.name(m)} prevents ${o.pv > 50 ? 'all damage' : o.pv}.`); continue; } if (o.pv) { this.drop(o.x); this.log(`${this.name(m)} burns ${o.x?.c?.n || 'a card'} and prevents damage.`); n = Math.max(0, n - o.pv); continue; }
         let k = o.e.prev || (o.e.prevHalf || o.e.prevHalfComb ? Math.ceil(n / 2) : 0); if (o.e.prevHalfComb) s.rock = 1; if (o.e.armorVit && s.opp?.strike?.wpn) { const w = this.wpOf(s.opp, s.opp.strike); if (w && /melee weapon/i.test(w.c.x)) { this.drop(w); this.log(`${w.c.n} is destroyed.`); } } if (o.e.prevX !== undefined) { const mx = Math.min(m.blood, Math.max(0, n - o.e.prevX)), q = mx ? await this.ask(p, { q: 'x', n, t: 'How much blood to pay?', opts: Array.from({ length: mx + 1 }, (_, i) => ({ k: 'n', n: i, label: String(i) })) }) : { n: 0 }; this.blood(m, -q.n); k = q.n + o.e.prevX; }
-        await this.use(p, o); if (o.cx) continue; s.cu.add(o.h.c.n); if (o.e.oPress) s.oP++; if (o.e.prevRound) s.prevAll = true; if (o.e.mettle) s.mettle = 1; if (o.h.c.dr.includes('for')) this.lastPrevFor += Math.min(k, n); n = Math.max(0, n - k);
+        await this.use(p, o); if (o.cx) continue; if (o.h?.c) s.cu.add(o.h.c.n); if (o.e.oPress) s.oP++; if (o.e.prevRound) s.prevAll = true; if (o.e.mettle) s.mettle = 1; if (o.h?.c.dr.includes('for')) this.lastPrevFor += Math.min(k, n); n = Math.max(0, n - k);
       }
     }
     if (n <= 0) { if (n0 > 0 && s && fx !== '-') this.ui?.onFx?.('prevent'); return 0; } let soft = 0; if (agg && s && !m.ally) for (const z of m.e.agN || []) if (agg && !this.zUsed(m, z, C0) && m.blood >= (z.c || 0)) { if (z.c && !await this.choose(p, `${this.name(m)}: burn ${z.c} blood to treat aggravated damage as normal?`, ['Burn'], { v: () => 6, none: 'No' })) continue; this.blood(m, -(z.c || 0)); this.zUse(m, z, C0); if (z.n && z.n < n) soft = z.n; else agg = false; if (!z.n && s) s.nAg = 1; }
