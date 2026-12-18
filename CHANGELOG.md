@@ -25,11 +25,17 @@ mais cartas automáticas.
   Android agora vive no repositório (`android/`, `scripts/build-android.sh`,
   CI) — ver `android/README.md` sobre a chave de assinatura.
 - **Símbolos de clã offline**: 47 SVGs oficiais do KRCG em `assets/clan/`.
-- **Automação de cartas**: 2.260 → 2.303 totalmente automáticas de 4.212
-  (43 cartas de deck fechadas em 4 lotes, com testes).
+- **Automação de cartas**: 2.260 → 2.589 totalmente automáticas de 4.212
+  (329 cartas fechadas em 26 lotes, com testes; restam em deck só cartas
+  de 1 cópia).
+- **Bots por arquétipo**: o bot classifica o próprio deck (vote,
+  stealth-bleed, wall, combat, grinder, swarm, toolbox) e ajusta política,
+  conta de intercept em sequência, teto de bleed contra Archon
+  Investigation, cancelamentos e gestão de pool/mão.
 - **Test Lab removido.**
-- **Online pronto para ligar**: falta só a conta Supabase do Felipe —
-  passo a passo em `server/CHECKLIST.md`. Sem isso, o jogo segue local.
+- **Online no ar**: servidor Progeny ligado (Supabase, São Paulo) e
+  fundado com três fundadores de geração I e nove chaves de convite.
+  Mesas online por convite, Embrace com link direto da chave.
 
 ## 1.1.0
 
