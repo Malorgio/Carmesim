@@ -11,11 +11,12 @@ const UI = {
     UI.last = c; const lg = G.logs.at(-1); if (lg && lg.t.includes(c.n)) lg.c = c.id; const k = G.a || 't' + G.turnNo + G.phase; if (k !== UI.sk) { UI.sk = k; UI.stack = []; } UI.stack.push({ c, by: m ? G.name(m) : p.name, id: ++UI.n || (UI.n = 1), side: G.cb ? (m && m === G.cb.S[1]?.m ? 'r' : 'l') : G.a && p !== G.a.p ? 'r' : 'l', re: r?.k === 'R', d: r?.req?.reduce((b, q) => (!b || q[1] > b[1] ? q : b), null), tx: r ? brief(r.e, r.k) : '' }); if (Save.rp) return; Sound.emit('paper', { kind: r?.k === 'R' ? 'reaction' : r?.k === 'AM' ? 'modifier' : 'play' });
     const d = r?.req?.reduce((b, q) => (!b || q[1] > b[1] ? q : b), null); if (d?.[1] > 1) Sound.emit('fx', { kind: 'whisper' }); if (d && Motion.on()) { const el = Table.slot('c' + m?.u) || Table.slot(m?.u); if (el) Motion.seal(el, d[0], d[1] > 1, m.sect); }
   },
-  onHit(x, n) {
+  onFx(kind) { if (!Save.rp) Sound.emit('fx', { kind }); },
+  onHit(x, n, fx) {
     if (Save.rp) return;
     if (!Motion.on()) { UI.flash = x; return; }
-    if (x.hand) { const a = G.a, i = x.i, from = a && (Table.slot('c' + a.m.u) || Table.slot(a.m.u)), to = Table.med(i); if (!to) return; UI.held[i] = (UI.held[i] ?? x.pool + n); const tk = UI.tk = {}; (a && a.p.i !== Net.i ? Motion.flow(from && Motion.mid(from), Motion.mid(to), n) : Promise.resolve()).then(() => { delete UI.held[i]; UI.shown[i] = G?.ps[i]?.pool; Motion.impact(Table.med(i), '−' + n); Motion.stop(); Sound.emit('vitae', { kind: 'hit', n }); draw(); }); setTimeout(() => { if (UI.held[i] !== undefined && UI.tk === tk) { delete UI.held[i]; draw(); } }, 1500); }
-    else { Motion.crack(Table.slot('c' + x.u) || Table.slot(x.u)); Motion.impact(Table.slot('c' + x.u)?.querySelector('.card') || Table.slot(x.u), '−' + n); Motion.stop(); Sound.emit('vitae', { kind: 'wound', n }); }
+    if (x.hand) { const a = G.a, i = x.i, from = a && (Table.slot('c' + a.m.u) || Table.slot(a.m.u)), to = Table.med(i); if (!to) return; UI.held[i] = (UI.held[i] ?? x.pool + n); const tk = UI.tk = {}; (a && a.p.i !== Net.i ? Motion.flow(from && Motion.mid(from), Motion.mid(to), n) : Promise.resolve()).then(() => { delete UI.held[i]; UI.shown[i] = G?.ps[i]?.pool; Motion.impact(Table.med(i), '−' + n); Motion.stop(); Sound.emit('vitae', { kind: fx || 'hit', n }); draw(); }); setTimeout(() => { if (UI.held[i] !== undefined && UI.tk === tk) { delete UI.held[i]; draw(); } }, 1500); }
+    else { Motion.crack(Table.slot('c' + x.u) || Table.slot(x.u)); Motion.impact(Table.slot('c' + x.u)?.querySelector('.card') || Table.slot(x.u), '−' + n); Motion.stop(); if (fx !== '-') Sound.emit('vitae', { kind: fx || 'wound', n }); }
   },
   // Reading pace: each announced play holds the table long enough to be read. Space or "Next" moves on, P pauses.
   async beat(ms) { if (Save.rp) return; draw(); const k = SPEED[S.speed][1], t = Math.max(ms, UI.read || 0) * k; UI.read = 0; if (t > 0 || UI.paused) await UI.hold(t); else if (++UI.tick % 20 === 0) await new Promise(r => setTimeout(r)); UI.flash = null; },

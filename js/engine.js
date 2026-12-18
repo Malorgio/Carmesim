@@ -632,7 +632,7 @@ class Game {
     if (k === 'bleed') {
       let n = a.bleed(); const sp = m.att.find(x => x.e.spy && x.tp === a.tp); if (sp && n > 0 && !a.spy) { n += 2; this.drop(sp); } if (a.spy) n = 0; if (e.maxBl) n = Math.min(n, e.maxBl); if (n > 2 && a.tp.perms.some(x => x.e.maxBleed)) { n = 2; this.log('Protected Resources limits the bleed to 2.'); }
       if (n > 0) {
-        this.pool(a.tp, -n); p.stats.bleed += n; this.edge = a.noEdge ? null : p; this.log(`${a.tp.name} burns ${n} pool.${a.noEdge ? '' : ` ${p.name} has the Edge.`}`, 'bad'); this.ui?.onHit?.(a.tp, n);
+        this.pool(a.tp, -n); p.stats.bleed += n; this.edge = a.noEdge ? null : p; this.log(`${a.tp.name} burns ${n} pool.${a.noEdge ? '' : ` ${p.name} has the Edge.`}`, 'bad'); this.ui?.onHit?.(a.tp, n, 'bleed');
         if (e.bleedDisc) for (let i = 0; i < e.bleedDisc && a.tp.hand.length; i++) this.toAsh(a.tp, await this.pickDisc(a.tp, 'Discard a card'), true);
         if (e.onBlood) this.blood(m, e.onBlood); if (e.onLockT) { const x = await this.choose(a.tp, 'Propaganda: lock which of your minions?', this.ready(a.tp).filter(x => !x.locked), { v: x => -this.cap(x) || -1 }); if (x) x.locked = true; }
         if (e.onPool) this.pool(p, e.onPool); await this.check(); await this.refill(a.tp); if (e.onUnl) m.locked = false; if (e.onDraw) { for (let i = 0; i < e.onDraw; i++) this.draw1(p); await this.refill(p); }
@@ -814,6 +814,8 @@ class Game {
   zUse(m, z, C) { (m.zu = m.zu || new Map()).set(z, this.zKey(z, C)); }
   // Weapon behind a strike, and what abilities add to its damage
   wpOf(s, S) { return S.src || (S.wpn && this.cs(s).find(x => x !== s.m && [x.e.strike, x.e.strike2, x.e.strike3].includes(S))) || null; }
+  // Som do golpe, pelo que o desferiu: a mesa toca, o motor só classifica. '' = dano genérico.
+  sfxOf(s, K) { if (!K) return ''; const w = this.wpOf(s, K), nm = w?.c.n || ''; if (/magnum|desert eagle/i.test(nm)) return 'magnum'; if (/shotgun/i.test(nm)) return 'shotgun'; if (/claw/i.test(nm)) return 'claws'; if (w && /melee weapon/i.test(w.c.x) && /sword|blade|dagger|axe|fang|cleaver|stake|bundi|kerrie|talith/i.test(nm)) return 'blade'; if (K.hand !== undefined && !K.wpn && (s.agg || K.agg)) return 'claws'; return ''; }
   dmgX(s, S) { let n = 0; for (const x of this.srcs(s.m)) for (const f of x.e.dmgX || []) n += f(this, s, S, x) || 0; return n; }
   dmgOf(s, S) { const n = this.dmg0(s, S); return n || S.hand !== undefined || S.dmg ? Math.max(0, n + (s.m.e.dmgX || s.m.att.some(a => a.e.dmgX) ? this.dmgX(s, S) : 0)) : n; }
   dmg0(s, S) { return (S.hand !== undefined ? Math.max(0, this.str(s.m) + s.str + s.rs + S.hand) : S.dmg || 0) + (S.pot && s.potB && !S.dodge && !S.ce ? s.potB : 0); }
@@ -831,7 +833,7 @@ class Game {
       }
       if (first && !list.fs) for (const s of S) { let n = s.env + (C.range === 'close' ? s.m.e.envC || 0 : 0); for (const a of s.m.att) if ((a.e.renv || (a.e.renvC && C.range === 'close')) && !this.mute(a, s.opp.m)) n += a.e.renv || a.e.renvC; n += s.env1 || 0; s.env1 = 0; if (n) D.push([s.opp, n, false, false]); }
       if (await this.rot(C, D)) return;
-      for (const [t, n, ag, un, aim, K] of D) if (n && !t.m.gone) { t.lost += await this.damage(t.m, n, ag, t, un, true); const k = this.inf || 0; t.opp.dealt += k; if (k && K && K.hand !== undefined && !K.wpn) t.opp.dmR += k; if (k && K) for (const x of this.srcs(t.opp.m)) await x.e.sc?.struck?.(this, x, t, k, K, C); if (aim && k && !t.m.gone) { t.noP = 1; t.lost += await this.damage(t.m, aim, ag, t, un, true); t.opp.dealt += this.inf || 0; } }
+      for (const [t, n, ag, un, aim, K] of D) if (n && !t.m.gone) { t.lost += await this.damage(t.m, n, ag, t, un, true, this.sfxOf(t.opp, K)); const k = this.inf || 0; t.opp.dealt += k; if (k && K && K.hand !== undefined && !K.wpn) t.opp.dmR += k; if (k && K) for (const x of this.srcs(t.opp.m)) await x.e.sc?.struck?.(this, x, t, k, K, C); if (aim && k && !t.m.gone) { t.noP = 1; t.lost += await this.damage(t.m, aim, ag, t, un, true, '-'); t.opp.dealt += this.inf || 0; } }
       for (const s of S) if (s.wound) { if (await this.amar(s)) { C.on = false; continue; } s.wound = 0; this.torpor(s.m); }
     };
     const fs = [0, 1].filter(i => S[i].strike?.fs || ((S[i].fsr || S[i].fsN || (S[i].strike && this.srcs(S[i].m).some(x => x.e.fsF?.(this, S[i], S[i].strike)))) && S[i].strike)), rest = [0, 1].filter(i => !fs.includes(i)); if (fs.length === 1) { fs.fs = 1; await go(fs); if (!this.ok(S[rest[0]].m)) return; await go(rest); } else await go([0, 1]);
@@ -853,7 +855,8 @@ class Game {
     }
     return false;
   }
-  async damage(m, n, agg, s, unp, defer) {
+  async damage(m, n, agg, s, unp, defer, fx) {
+    const n0 = n;
     if (agg && (s?.nAg || this.srcs(m).some(x => x.e.nAg))) agg = false;
     const p = m.ctrl, foe = s?.opp?.m, C0 = this.cb || {}; this.inf = 0; if (foe && m.e.immF?.(foe)) n = 0; if (foe && m.e.aggF?.(foe)) agg = true; if (n > 0 && s && !unp) for (const x of [...this.scs('prevent')]) if ((!agg || x.e.pvAg) && (x.ctrl || x.m?.ctrl || x.p) === p && n > 0) n = await x.e.sc.prevent(this, x, m, n); if (m.e.red && s && n) n -= m.e.red; if (m.e.immN && !agg) n = 0; if (s?.marble && n && (!agg || s.marble > 1)) { if (s.mbl) n = 0; else n = Math.min(n, 1); }
     if (!unp && s && n > 0) {
@@ -865,8 +868,8 @@ class Game {
         await this.use(p, o); if (o.cx) continue; if (o.e.oPress) s.oP++; if (o.e.prevRound) s.prevAll = true; n = Math.max(0, n - k);
       }
     }
-    if (n <= 0) return 0; let soft = 0; if (agg && s && !m.ally) for (const z of m.e.agN || []) if (agg && !this.zUsed(m, z, C0) && m.blood >= (z.c || 0)) { if (z.c && !await this.choose(p, `${this.name(m)}: burn ${z.c} blood to treat aggravated damage as normal?`, ['Burn'], { v: () => 6, none: 'No' })) continue; this.blood(m, -(z.c || 0)); this.zUse(m, z, C0); if (z.n && z.n < n) soft = z.n; else agg = false; if (!z.n && s) s.nAg = 1; }
-    this.inf = n; if (s) { s.mbl = 1; s.hurt = (s.hurt || 0) + n; s.took = (s.took || 0) + n; } this.log(`${this.name(m)} takes ${n} damage${agg ? ' aggravated' : ''}.`, 'bad'); this.ui?.onHit?.(m, n);
+    if (n <= 0) { if (n0 > 0 && s && fx !== '-') this.ui?.onFx?.('prevent'); return 0; } let soft = 0; if (agg && s && !m.ally) for (const z of m.e.agN || []) if (agg && !this.zUsed(m, z, C0) && m.blood >= (z.c || 0)) { if (z.c && !await this.choose(p, `${this.name(m)}: burn ${z.c} blood to treat aggravated damage as normal?`, ['Burn'], { v: () => 6, none: 'No' })) continue; this.blood(m, -(z.c || 0)); this.zUse(m, z, C0); if (z.n && z.n < n) soft = z.n; else agg = false; if (!z.n && s) s.nAg = 1; }
+    this.inf = n; if (s) { s.mbl = 1; s.hurt = (s.hurt || 0) + n; s.took = (s.took || 0) + n; } this.log(`${this.name(m)} takes ${n} damage${agg ? ' aggravated' : ''}.`, 'bad'); this.ui?.onHit?.(m, n, fx || (agg ? 'aggravated' : ''));
     if (m.ally) { m.blood -= n; if (m.blood <= 0) this.burnMin(m); return 0; }
     let lost = 0, w = s?.wound || m.torpor ? 1 : 0;
     if (soft) { lost = -this.blood(m, -soft); if (lost < soft) w = 1; n -= soft; }
