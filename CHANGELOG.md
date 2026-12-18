@@ -12,7 +12,7 @@ mais cartas automáticas.
   refinado (luz carmesim contida, hairline, tracking abrindo).
 - **Fundo em alta resolução** (2560×1440) em todos os menus.
 - **Profile v4**: identidade lateral, avatar circular com upload local,
-  Generation/Progenitor, Friends e Share Invite com link direto da chave.
+  Generation/Progenitor, Friends e Embrace com link direto da chave.
 - **Decks**: seção Tournament Winning Decks com 15 listas vencedoras reais
   por arquétipo (Bleed, Wall, Combat, Vote, Allies).
 - **Tutorial expandido**: 17 cenas jogáveis no motor real — mecânicas
