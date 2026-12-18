@@ -88,7 +88,7 @@ function vMe() {
       <div class="pfid">${clan ? `<p class="pfclan">${esc(clan)}</p>` : ''}<h1>${esc(name)}</h1>${genpro}</div>
     </div>
     <div class="pfsp"></div>
-    <section class="pffriends" aria-label="Friends"><h2>Friends</h2>${friends.length ? `<ul>${friends.map(f => `<li><span class="fn">${esc(f.n)}</span><span class="fm">${esc(f.meta)}</span></li>`).join('')}</ul>` : `<p class="pfempty">${m ? 'No one has joined through your key yet. Share your invite and bring a friend into the night.' : 'Friends appear here once you hold a Progeny account. Until then, share the invite and bring someone to the table.'}</p>`}<button class="btn pfshare" data-a="shareinvite"><b>Share Invite</b></button></section>
+    <section class="pffriends" aria-label="Friends"><h2>Friends</h2>${friends.length ? `<ul>${friends.map(f => `<li><span class="fn">${esc(f.n)}</span><span class="fm">${esc(f.meta)}</span></li>`).join('')}</ul>` : `<p class="pfempty">${m ? 'No one has joined through your key yet. Embrace a friend and bring them into the night.' : 'Friends appear here once you hold a Progeny account. Until then, embrace someone and bring them to the table.'}</p>`}<button class="btn pfshare" data-a="shareinvite"><b>Embrace</b></button></section>
     <div class="pfrule"><i></i></div>
     <p class="pfkey"><b>Progeny Key</b><span>${esc(keyState)}</span>${key ? `<span class="kcode">${esc(key.code)}</span><button class="lnk" data-a="netcopy" data-v="${esc(key.code)}">Copy Key</button>` : ''}</p>
     <div class="pfactions"><button class="btn" data-a="crestgo">Change Clan</button><button class="btn" data-a="opts">Settings</button><button class="btn" data-a="profile">Sign Out</button></div>
@@ -103,15 +103,15 @@ function vMe() {
     </div>
   </div></div>`;
 }
-// Avatar and invite live here: the picture never leaves this device, the key is the real one.
+// Avatar and Embrace live here: the picture never leaves this device, the key is the real one.
 Object.assign(A, {
   avatarpick: () => document.getElementById('pfavatarfile')?.click(),
   avatarrm: () => { Gate.save({ avatar: null }); render(); },
   async shareinvite(v, b) {
     const key = Net.me?.keys.find(k => k.state === 'available' && k.code)?.code, url = location.href.split('#')[0] + (key ? '#key=' + encodeURIComponent(key) : '');
-    const text = key ? `The Jyhad awaits you. Join Carmesim with my Progeny Key: ${key}` : 'The Jyhad awaits you. Join me at the Carmesim table.';
+    const text = key ? `The Jyhad awaits you. I embrace you into Carmesim with my Progeny Key: ${key}` : 'The Jyhad awaits you. Join me at the Carmesim table.';
     try { if (navigator.share) { await navigator.share({ title: 'Carmesim', text, url }); return; } throw 0; }
-    catch (e) { if (e?.name === 'AbortError') return; try { await navigator.clipboard.writeText(`${text} ${url}`); const old = b.innerHTML; b.innerHTML = '<b>Invite Copied</b>'; setTimeout(() => { b.innerHTML = old; }, 2200); } catch { Lib.toast(key ? `Your Progeny Key: ${key}` : url); render(); } }
+    catch (e) { if (e?.name === 'AbortError') return; try { await navigator.clipboard.writeText(`${text} ${url}`); const old = b.innerHTML; b.innerHTML = '<b>Link Copied</b>'; setTimeout(() => { b.innerHTML = old; }, 2200); } catch { Lib.toast(key ? `Your Progeny Key: ${key}` : url); render(); } }
   }
 });
 document.addEventListener('change', e => {

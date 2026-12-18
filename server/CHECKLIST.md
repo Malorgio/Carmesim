@@ -57,7 +57,7 @@ URL do projeto e chave publishable já estão em `js/config.js` (branch `feat/on
 
 8. Abra o jogo, entre com seu login de fundador e veja sua geração (I),
    suas 3 chaves no Profile e a página Online.
-9. No Profile, **Share Invite** compartilha um link com a sua chave
+9. No Profile, **Embrace** compartilha um link com a sua chave
    (`#key=...`): quem abrir cai direto na tela de apresentar a chave.
 10. Abra uma mesa online e jogue contra bots para validar as decisões.
 
