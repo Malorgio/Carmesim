@@ -1,5 +1,5 @@
 // Base de cartas: vem no pacote (data/cards.js) e, com internet, é renovada em segundo plano a cada 14 dias.
-const DB = { cards: {}, list: [], names: new Map(), precons: [], date: null };
+const DB = { cards: {}, list: [], names: new Map(), precons: [], twd: [], date: null };
 const SRC = 'https://static.krcg.org/data/vtes.json', CACHE = 'slim-4';
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/™/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '').replace(/ the$/, '');
@@ -33,7 +33,7 @@ async function loadDB() {
     DB.cards[c.id] = c;
     for (const n of new Set([c.n, ...c.alt].map(norm))) { if (!n) continue; if (!DB.names.has(n)) DB.names.set(n, []); DB.names.get(n).push(c); }
   }
-  buildPrecons(); await Art.load();
+  buildPrecons(); buildTWD(); await Art.load();
 }
 
 // Artes: não vão no pacote (são dos detentores dos direitos). Cada carta vista numa partida fica guardada e abre sem internet.
@@ -71,7 +71,7 @@ const Decks = {
   all() { try { return JSON.parse(localStorage.getItem('ml-decks') || '[]'); } catch { return []; } },
   save(d) { const l = this.all().filter(x => x.id !== d.id); l.unshift(d); localStorage.setItem('ml-decks', JSON.stringify(l)); },
   del(id) { localStorage.setItem('ml-decks', JSON.stringify(this.all().filter(x => x.id !== id))); },
-  get(id) { return this.all().find(d => d.id === id) || DB.precons.find(d => d.id === id); },
+  get(id) { return this.all().find(d => d.id === id) || DB.precons.find(d => d.id === id) || DB.twd.find(d => d.id === id); },
   split(d) { const cr = [], li = []; for (const id in d.cards) { const c = DB.cards[id]; if (c) (c.k ? cr : li).push([c, d.cards[id]]); } cr.sort((a, b) => b[1] - a[1] || b[0].cap - a[0].cap); li.sort((a, b) => a[0].ty[0].localeCompare(b[0].ty[0]) || a[0].n.localeCompare(b[0].n)); return { cr, li, nc: cr.reduce((s, x) => s + x[1], 0), nl: li.reduce((s, x) => s + x[1], 0) }; },
   check(d) {
     const { cr, nc, nl, li } = this.split(d), e = [];

@@ -2,11 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Carmesim</title>
-<meta name="theme-color" content="#090607">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1 28 16 16 31 4 16Z' fill='%23140507' stroke='%23c8202c' stroke-width='2'/%3E%3Cpath d='M16 7c3 5 5 7.5 5 10.5a5 5 0 0 1-10 0C11 14.5 13 12 16 7Z' fill='%23c8202c'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0a0908">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="table.css">
 <link rel="stylesheet" href="gate.css">
@@ -14,6 +18,7 @@
 <link rel="stylesheet" href="stage.css">
 <link rel="stylesheet" href="noir.css">
 <link rel="stylesheet" href="lineage.css">
+<link rel="stylesheet" href="ui.css">
 <link rel="preload" as="image" href="assets/sect/camarilla.png" crossorigin>
 <link rel="preload" as="image" href="assets/sect/sabbat.png" crossorigin>
 <link rel="preload" as="image" href="assets/sect/anarch.png" crossorigin>
@@ -24,6 +29,12 @@
 <div id="app"><section class="boot2" role="status" aria-label="Loading Carmesim"><i class="bglow"></i><div class="blogo"></div><div class="bbar"><i id="bfill"></i></div><p id="bmsg">Opening the gates</p><p class="bq" id="bq"></p></section></div>
 <script src="data/plate.js"></script>
 <script>
+// The cathedral and logo as CSS variables too, so the loading screen, the prologue and the
+// no-WebGL fallback paint the same embedded art the shader uses (data/plate.js).
+document.documentElement.style.setProperty('--plate', 'url("' + PLATE + '")');
+document.documentElement.style.setProperty('--logo', 'url("' + LOGO + '")');
+</script>
+<script>
 // Real progress: each step moves the line when its file or task has finished. Nothing waits on purpose.
 window.Boot = { p: 0, at(p, t) { this.p = p; const f = document.getElementById('bfill'), m = document.getElementById('bmsg'); if (f) f.style.transform = 'scaleX(' + p + ')'; if (m && t) m.textContent = t; }, done() { this.at(1, ''); }, fail(t) { const m = document.getElementById('bmsg'); if (m) { m.textContent = t + ' '; const b = document.createElement('button'); b.className = 'btn pri'; b.textContent = 'Try Again'; b.onclick = () => location.reload(); m.append(b); } } };
 document.getElementById('bq').textContent = ['Every debt outlives the one who owes it.', 'The old do not fear the dark. They furnished it.', 'A city is a table, and no one leaves it full.', 'Blood remembers what the stones were told to forget.', 'Smile at your prey. Never turn from your predator.', 'The candle burns down. The hand that lit it does not.'][Math.random() * 6 | 0];
@@ -33,6 +44,7 @@ Boot.at(.08, 'Reading 4,212 cards');
 <script>Boot.at(.46, 'Learning the rules');</script>
 <script src="js/config.js"></script>
 <script src="js/data.js"></script>
+<script src="js/twd.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/bots.js"></script>
