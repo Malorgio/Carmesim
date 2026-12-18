@@ -207,7 +207,9 @@ function renderTable() {
   <aside class="drawer ${UI.log ? 'open' : ''}" ${UI.log ? '' : 'inert'} aria-label="Full history"><div class="row"><b>Round ${G.round}</b><span class="sp"></span><button class="btn ic" data-a="log" aria-label="Close history">×</button></div><div class="log">${(UI.log ? G.logs.slice(-400) : []).map(l => `<div class="${l.cls === 'turn' ? 'turn2' : l.cls === 'card' ? 'cd' : l.cls}">${esc(l.t)}</div>`).join('')}</div></aside></div>${modal ? modal() : ''}`);
   const lg = $('.log'); if (stick) lg.scrollTop = 1e6; if (foc) $('.opts .opt')?.focus({ preventScroll: true });
   if (move) { animate(app, old, was); leave(gone, old); } if (!first) beats(); else if (!Motion.on()) UI.shown = {}; for (const p of G.ps) if (UI.held[p.i] === undefined) UI.shown[p.i] = p.pool;
-  const fd = $('.feedl'); if (fd && fstick) fd.scrollTop = 1e6; if (Table.atk && Table.atk.k !== UI.atk && Motion.on()) { const { by, p, m } = Table.atk, A = Table.med(by.i), B = (m && (Table.slot(m.u) || Table.slot('c' + m.u))) || Table.med(p.i); if (A && B) Motion.flow(Motion.mid(A), Motion.mid(B), 3); } UI.atk = Table.atk?.k || ''; Stage.sync();
+  const fd = $('.feedl'); if (fd && fstick) fd.scrollTop = 1e6;
+  // Mobile: o carrossel de oponentes gira sozinho para o jogador ativo (na sua vez, para a presa).
+  if (innerWidth <= 820 && foes.length > 1) { const t = G.cur === me ? foes[0] : G.cur, el = document.querySelector(`.seat[data-seat="${t.i}"]`); if (el && UI.seatFocus !== t.i) { UI.seatFocus = t.i; el.scrollIntoView({ behavior: Motion.calm() ? 'auto' : 'smooth', inline: 'start', block: 'nearest' }); } } if (Table.atk && Table.atk.k !== UI.atk && Motion.on()) { const { by, p, m } = Table.atk, A = Table.med(by.i), B = (m && (Table.slot(m.u) || Table.slot('c' + m.u))) || Table.med(p.i); if (A && B) Motion.flow(Motion.mid(A), Motion.mid(B), 3); } UI.atk = Table.atk?.k || ''; Stage.sync();
 }
 // Cards that left the board burn where they lay; a vampire that just entered play rises in a ring of blood light.
 function leave(gone, old) {
