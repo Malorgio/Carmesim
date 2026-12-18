@@ -59,10 +59,10 @@ const Bot = {
     // conta em sequência: blockers desvirados em fila + margem de surpresa vs stealth total jogável
     const blockers = qs.flatMap(q => g.ready(q)).filter(b => !b.locked).map(b => g.st(b, 'int')).sort((a, b) => b - a);
     if (!blockers.length) return .02;
-    const stHand = p.hand.reduce((s, h) => s + Math.max(0, ...h.c.modes.filter(x => x.k === 'AM' && x.e.st && g.can(m, h.c, x)).map(x => x.e.st)), 0);
+    const stHand = Math.max(0, ...p.hand.flatMap(h => h.c.modes.filter(x => x.k === 'AM' && x.e.st && g.can(m, h.c, x)).map(x => x.e.st)));
     const cover = st + stHand, need = blockers[0] + 1; // +1 surpresa (wake/location)
-    let seq = cover > need ? .08 : cover === need ? .3 : cover === need - 1 ? .55 : .72;
-    if (blockers.length > 1 && blockers[1] >= cover - 1) seq = Math.min(.92, seq + .12); // segundo blocker também alcança
+    let seq = cover > need ? .04 : cover === need ? .14 : cover === need - 1 ? .3 : .45;
+    if (blockers.length > 1 && blockers[1] >= cover - 1) seq = Math.min(.65, seq + .06); // segundo blocker também alcança
     return Math.max(r * .5, seq); },
   // valor de um resultado político para p
   polVal(g, p, d) { const prey = g.next(p), pred = g.prev(p); let v = 0; for (const [q, n] of d) if (!q.out && n) { const kill = q.pool + n <= 0; if (q === p) v += n * 1.3 - (kill ? 100 : 0); else if (q === prey) v += -n * 1.1 + (kill ? 40 : 0); else v += (q === pred ? -.45 : -.15) * n - (kill ? (g.prev(q) === p ? -40 : 14) : 0); } return v; },
@@ -75,9 +75,7 @@ const Bot = {
       case 'di': return this.diVal(g, p, q.ctx) - 2.2 - (p.pool < 6 ? 1 : 0); case 'cx': return (q.ctx.r.e.strike ? 1.6 : q.ctx.r.k === 'R' ? 2.4 : 1.2) - this.cost(g, o);
       case 'aim': return 1.6 - this.cost(g, o); case 'obey': return 1.2 + this.threat(g, p, a) * .5 - this.fight(g, q.b, a.m) * .5 - this.cost(g, o);
       case 'discard': case 'discardPhase': case 'peek': { if (o.k === 'event') return typeof e.evV === 'function' ? e.evV(g, p) : e.evV ?? 1.5; if (o.x) return this.useVal(p, o); const c = o.h.c, dup = p.hand.filter(h => h.c.id === c.id).length; if (q.q === 'peek') return c.cost ? 2 : 1; const use = this.usable(g, p, c); let prot = 0;
-        if (!p.legacyBot) { const wake = c.modes.some(r => r.e.wake || r.e.okLocked), bounce = c.modes.some(r => r.e.bounce), red = c.modes.some(r => r.e.reduce);
-          if (wake || bounce) prot -= 4; else if (red) prot -= 1.5;
-          const stN = p.hand.filter(h => h.c.modes.some(r => r.k === 'AM' && r.e.st)).length, cbN = p.hand.filter(h => h.c.ty.includes('Combat')).length;
+        if (!p.legacyBot) { const stN = p.hand.filter(h => h.c.modes.some(r => r.k === 'AM' && r.e.st)).length, cbN = p.hand.filter(h => h.c.ty.includes('Combat')).length;
           if (c.modes.some(r => r.k === 'AM' && r.e.st) && stN > 3) prot += 1.2;
           if (c.ty.includes('Combat') && cbN > 3) prot += 1;
           if (c.ty.includes('Master') && g.cost(c)[1] > p.pool - 4) prot += 2; }
@@ -94,7 +92,7 @@ const Bot = {
       case 'ann': return 1 - this.cost(g, o) - (e.selfAgg ? 2 : 0) + (a.k === 'bleed' ? .6 : 0);
       case 'bleedMod': { const b = a.bleed(), n = o.n || e.bl || 0, kill = b + n >= a.tp.pool; if (b >= a.tp.pool) return -5; let v = (kill ? 30 : n * (a.tp === prey ? 1.3 : .1)) - this.cost(g, o) - (a.m.blood - (o.h ? g.cost(o.h.c)[0] : 0) < 1 ? 1.5 : 0);
         if (!p.legacyBot && !kill) { const cap = a.m.ally ? 0 : g.cap(a.m);
-          if (cap > 5 && b + n >= 4) v -= 2 + (b + n - 3) * .8; // teto 3 c/ vampiro caro: Archon Investigation
+          if (cap > 5 && b + n >= 4) v -= 1 + (b + n - 3) * .4; // teto 3 c/ vampiro caro: Archon Investigation
           if (cap <= 5 && b + n >= 4) v += .8; // isca de Archon com barato
           if (a.tp.pool > 12 && n >= 3) v -= .8; } // guardar modificador grande p/ turno do oust
         return v; }
@@ -160,7 +158,7 @@ const Bot = {
     if (gap > help) return o.k === 'play' && a.k === 'bleed' && a.tp === p && p.hand.some(h => h.c.modes.some(r => r.e.bounce && g.can(b, h.c, r))) ? t - 2 : -4;
     const f = this.fight(g, b, a.m); let v = t + f * .6 - (gap > 0 ? .8 : 0) - (g.cur !== g.prev(p) && a.k !== 'polit' ? .5 : 0); if (a.k === 'bleed' && a.tp === p && a.bleed() >= p.pool) v += 20; if (a.k === 'leave') v += 1.5;
     if (!p.legacyBot) {
-      if (f < 0) v -= this.val(b) * .35; // vampiro chave em torpor custa turnos, não só sangue
+      if (f < 0) v -= this.val(b) * .2; // vampiro chave em torpor custa turnos, não só sangue
       if (a.k === 'bleed' && a.tp === p && p.pool <= 8) v += 3; // pool baixo bloqueia até bleed de 1
       if (a.k === 'polit' && a.tp !== p && g.cur !== g.prev(p)) v -= 1; // não gastar defensor em votação que não mira seu pool
       if (a.k === 'polit' && g.cur === g.prev(p)) v += 1.5; // bloquear política do predador
@@ -180,15 +178,15 @@ const Bot = {
   },
   infVal(g, p, o, prey) {
     if (o.x) return this.useVal(p, o); const rd = g.ready(p).length, tot = p.ready.reduce((s, m) => s + (m.ally ? 1 : m.c.cap), 0), act = p.unc.filter(u => !g.holds(p, u.c));
-    if (o.k === 'inf') { const u = o.un, need = u.c.cap - u.blood, f = act.reduce((b, x) => (this.want(g, p, x) > this.want(g, p, b) ? x : b), act[0] || u); if (u !== f) return -3; const reserve = (rd === 0 ? 3 : rd < 2 ? 8 : 11 + (tot > 20 ? 5 : 0)) + (p.legacyBot ? 0 : Math.min(3, this.predDmg(g, p))); if (p.pool - need < reserve - 2 && p.pool <= reserve) return -2; return p.pool - 1 < reserve ? -1 : 3; }
+    if (o.k === 'inf') { const u = o.un, need = u.c.cap - u.blood, f = act.reduce((b, x) => (this.want(g, p, x) > this.want(g, p, b) ? x : b), act[0] || u); if (u !== f) return -3; const reserve = rd === 0 ? 3 : rd < 2 ? 8 : 11 + (tot > 20 ? 5 : 0); if (p.pool - need < reserve - 2 && p.pool <= reserve) return -2; return p.pool - 1 < reserve ? -1 : 3; }
     if (o.k === 'crypt') return !act.some(u => u.blood < u.c.cap) && p.pool > 10 && tot < 24 ? 3.5 : -3; if (o.k === 'merge') return 4; if (o.k === 'back') return g.holds(p, o.un.c) ? 3 : p.pool < 4 && rd ? 2 : -5; return 0;
   },
   want(g, p, u) { const need = u.c.cap - u.blood; let v = u.blood * 1.6 - Math.abs(u.c.cap - (p.ready.length ? 6 : 5)) * .5 - need * .4 + (u.c.title ? 1 : 0);
     if (!p.legacyBot) { const A = this.arch(g, p), first = !p.ready.length;
-      if ((A === 'combat' || A === 'grinder') && first) v += u.c.cap * .35; // rusher chave primeiro
-      if ((A === 'stealth-bleed' || A === 'wall' || A === 'swarm')) v += Math.max(0, 7 - u.c.cap) * .5; // baratos primeiro
-      if (A === 'powerbleed') v += first ? u.c.cap * .3 : Math.max(0, 7 - u.c.cap) * .6; // motor, depois barato p/ bloquear
-      if (A === 'vote') v += (VOTES[(u.c.title || '').toLowerCase()] || 0) * 1.2;
+      if ((A === 'combat' || A === 'grinder') && first) v += u.c.cap * .18; // rusher chave primeiro
+      if ((A === 'stealth-bleed' || A === 'wall' || A === 'swarm')) v += Math.max(0, 7 - u.c.cap) * .25; // baratos primeiro
+      if (A === 'powerbleed') v += first ? u.c.cap * .15 : Math.max(0, 7 - u.c.cap) * .3; // motor, depois barato p/ bloquear
+      if (A === 'vote') v += (VOTES[(u.c.title || '').toLowerCase()] || 0) * .6;
     }
     return v; }
 };
