@@ -42,7 +42,7 @@ const Net = {
     const me = v.seats.find(s => s.me); if (v.state === 'over') return no({ error: 'over' });
     for (let n = v.moves, t = 0; me.bot && t < 8; t++) { const r = await this.rpc('move', { p_table: id, p_n: n, p_kind: 'back', p_d: {} }); if (!r.error || r.error === 'table') break; if (r.error !== 'behind') return no(r); v = await this.rpc('sync', { p_table: id, p_from: -1 }); if (v.error) return no(v); n = v.moves; }
     const seats = v.seats.map(s => ({ name: s.name, dk: s.deck.name, deck: { id: 'net' + s.i, ...s.deck }, bot: !s.human, lvl: v.lvl })); if (seats.some(s => Object.keys(s.deck.cards).some(c => !DB.cards[c]))) return no({ error: 'deck' });
-    labRun = null; await new Promise(r => setTimeout(r, 60)); const on = this.on = { id, i: me.i, at: 0, log: [], seats: v.seats, idle: 0, wait: null, choice: null }; this.i = me.i; if (!await this.pull(on)) { this.on = null; this.i = 0; return no({ error: 'net' }); }
+    await new Promise(r => setTimeout(r, 60)); const on = this.on = { id, i: me.i, at: 0, log: [], seats: v.seats, idle: 0, wait: null, choice: null }; this.i = me.i; if (!await this.pull(on)) { this.on = null; this.i = 0; return no({ error: 'net' }); }
     this.busy = 0; this.say = ''; Gate.step = Gate.was = null; Save.rp = on.log.length ? { net: 1 } : null; this.tick(on); Sound.emit('fx', { kind: 'door' }); return play(seats, v.first, v.seed);
   },
   async pull(on) {
