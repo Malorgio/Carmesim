@@ -25,9 +25,9 @@ mais cartas automáticas.
   Android agora vive no repositório (`android/`, `scripts/build-android.sh`,
   CI) — ver `android/README.md` sobre a chave de assinatura.
 - **Símbolos de clã offline**: 47 SVGs oficiais do KRCG em `assets/clan/`.
-- **Automação de cartas**: 2.260 → 2.589 totalmente automáticas de 4.212
-  (329 cartas fechadas em 26 lotes, com testes; restam em deck só cartas
-  de 1 cópia).
+- **Automação de cartas**: 2.260 → 2.680 totalmente automáticas de 4.212
+  (420 cartas fechadas em 33 lotes, com testes e textos validados na base
+  do playgroup; restam em deck só 158 cartas de 1 cópia).
 - **Bots por arquétipo**: o bot classifica o próprio deck (vote,
   stealth-bleed, wall, combat, grinder, swarm, toolbox) e ajusta política,
   conta de intercept em sequência, teto de bleed contra Archon

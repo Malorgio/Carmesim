@@ -11,7 +11,7 @@ globalThis.__cases = async () => {
 
   // ---- cards
   await test('every card parses and reports its automation level', () => { for (const c of DB.list) { parseCard(c); ok([0, 1, 2].includes(c.auto), c.n); } });
-  await test('coverage never drops', () => { const t = [0, 0, 0]; for (const c of DB.list) t[c.auto]++; ok(t[2] >= 2680, 'full ' + t[2]); ok(t[0] <= 650, 'manual ' + t[0]); });
+  await test('coverage never drops', () => { const t = [0, 0, 0]; for (const c of DB.list) t[c.auto]++; ok(t[2] >= 2680, 'full ' + t[2]); ok(t[0] <= 645, 'manual ' + t[0]); });
   await test('charming lobby only calls a referendum the engine can resolve', () => { const cl = card('Charming Lobby'), okf = cl.modes.map(r => r.e.act?.ok).find(Boolean), manual = card('Kuta'), real = card('Kine Resources Contested'); ok(okf, 'ok'); const hand = c => ({ hand: [{ u: 1, c }] }); eq([okf(null, hand(manual)), okf(null, hand(real))], [false, true]); });
   await test('automation batch 1: nine deck staples are fully automatic', () => { for (const n of ['Soulgrinder', 'Drawing Out the Beast', 'Superior Mettle', 'Wall of Filth', 'Night Terrors', 'Ignis Fatuus', 'Weather Control', 'Cryptic Mission', 'Go Anarch']) eq(card(n).auto, 2, n); eq(card('Soulgrinder').modes[1].e.strike.noFor, 1); eq(card('Wall of Filth').modes[0].e.burnPvNA, 1); ok(!card('Wall of Filth').modes[1].e.burnPvNA); });
   await test('automation batch 2: eleven more deck cards are fully automatic', () => { for (const n of ['Freakish Conglomeration', 'Gifts From Hereafter', 'Disciple of Lazarus', 'Enthrall', 'Kiss of Cathari', 'Seeds of Terror', 'Putrescent Sustenance', 'Terror Frenzy', 'Stone Travel', 'Inner Essence', 'Unthinkable Humiliation']) eq(card(n).auto, 2, n); });
