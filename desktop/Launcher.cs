@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Carmesim")]
 [assembly: AssemblyProduct("Carmesim")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.2.5.0")]
 
 static class Launcher {
     static string Edge() {

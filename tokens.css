@@ -1,0 +1,97 @@
+/* Carmesim design tokens. The only place where a colour, a size, a frame or a curve is decided.
+   Loaded first; ui.css maps the older names (--ink, --aged, --pl…) onto these. See DESIGN.md. */
+:root {
+  /* ---- ground: obsidian, never flat grey */
+  --c-void: #09090b;
+  --c-panel: #111015;
+  --c-raised: #1a171e;
+  --c-sunken: #0b0a0d;
+
+  /* ---- metal, lit from the top left */
+  --c-gold: #b89968;
+  --c-bronze: #8c734b;
+  --c-iron: #4a3b26;
+  --c-spec: rgb(255 233 196 / .28);
+
+  /* ---- crimson and ember: action, blood, danger, heat */
+  --c-wine: #6e0d15;
+  --c-crimson: #a61723;
+  --c-ember: #ff4d1a;
+  --c-flame: #ff9e2c;
+
+  /* ---- steel: answers on the table, the one cold colour */
+  --c-steel: #5b7083;
+  --c-steel-hi: #a9bccd;
+
+  /* ---- text */
+  --c-title: #ede6d6;
+  --c-body: #a89f91;
+  --c-body-hi: #cdc4b4;      /* body copy longer than one line, and text over art */
+  --c-off: #686158;          /* disabled and decorative only: 3:1, never for copy */
+  --c-meta: #8b8275;         /* captions: 4.9:1 on the void */
+
+  --c-line: rgb(184 153 104 / .16);
+  --c-line-hi: rgb(184 153 104 / .34);
+
+  /* ---- space: 4 / 8 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+  --gut: 24px; /* the one distance between two framed panels, and between the bar and the first of them (12px on phones) */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --tap: 48px;
+  --nav-b: 64px;             /* height of the bottom bar on phones */
+
+  /* ---- quiet surfaces: content rests on the ground; tone and a hairline separate, not a frame */
+  --q-fill: rgb(24 20 27 / .62);
+  --q-fill-hi: rgb(38 31 40 / .78);
+  --q-line: rgb(237 230 214 / .08);
+  --r-panel: 16px;
+  --r-pill: 999px;
+  --measure: 66ch;
+
+  /* ---- type: title > section > body > meta */
+  --f-disp: Cinzel, "Trajan Pro", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --f-ui: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --t-hero: clamp(32px, 4.4vw, 52px);
+  --t-title: 24px;
+  --t-section: 18px;
+  --t-body: 16px;
+  --t-small: 14px;
+  --t-meta: 13px;
+  --tr-title: .1em;
+  --tr-btn: .12em;
+  --tr-meta: .08em;
+  --ts-carve: 0 2px 4px rgb(0 0 0 / .9);
+
+  /* ---- motion */
+  --d-fast: 120ms;
+  --d-hover: 200ms;
+  --d-open: 240ms;
+  --e-forge: cubic-bezier(.2, 0, 0, 1);
+
+  /* ---- light and depth */
+  --glow-ember: 0 0 18px rgb(220 50 20 / .45);
+  --sh-panel: 0 24px 48px -16px #000, 0 2px 0 rgb(0 0 0 / .6);
+  --sh-inset: inset 0 2px 8px rgb(0 0 0 / .85), inset 0 -1px 0 rgb(255 233 196 / .05);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .93 0 0 0 0 .9 0 0 0 0 .84 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.09'/%3E%3C/svg%3E");
+
+  /* ---- frames: 9-slice SVG. Replace a file in assets/ui and the whole game follows. */
+  --fr-plate: url("assets/ui/plate.svg");
+  --fr-plate-hot: url("assets/ui/plate-hot.svg");
+  --fr-plate-dim: url("assets/ui/plate-dim.svg");
+  --fr-wine: url("assets/ui/plate-wine.svg");
+  --fr-wine-hot: url("assets/ui/plate-wine-hot.svg");
+  --fr-steel: url("assets/ui/plate-steel.svg");
+  --fr-steel-hot: url("assets/ui/plate-steel-hot.svg");
+  --fr-bone: url("assets/ui/plate-bone.svg");
+  --fr-panel: url("assets/ui/panel.svg");
+  --fr-modal: url("assets/ui/panel-modal.svg");
+  --fr-table: url("assets/ui/panel-table.svg");
+  --fr-cta: url("assets/ui/cta.svg");
+  --fr-cta-hot: url("assets/ui/cta-hot.svg");
+
+  --dia: url("assets/ui/ruby.svg");
+  --logo-ar: 2117 / 345;
+}

@@ -37,7 +37,7 @@ const Key = {
   // Layers cut from the hires art itself: sky plate (architecture painted out, no ghost),
   // mid towers and foreground arches masked by darkness, exactly as the approved preview.
   layers(el) {
-    const W = 1600, H = 900, mk = (src, fn) => new Promise(r => { const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(i, 0, 0, W, H); if (fn) { const d = x.getImageData(0, 0, W, H), px = d.data; for (let j = 0; j < px.length; j += 4) fn(px, j, (j / 4) % W / W); x.putImageData(d, 0, 0); } r(cv); }; i.onerror = () => r(null); i.src = src; });
+    const W = innerWidth < 821 ? 1024 : 1600, H = W * 9 / 16, mk = (src, fn) => new Promise(r => { const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(i, 0, 0, W, H); if (fn) { const d = x.getImageData(0, 0, W, H), px = d.data; for (let j = 0; j < px.length; j += 4) fn(px, j, (j / 4) % W / W); x.putImageData(d, 0, 0); } r(cv); }; i.onerror = () => r(null); i.src = src; });
     const arch = r => Math.max(0, Math.min(1, (78 - r) / 48)), edge = x => Math.min(1, Math.max(0, (0.40 - x) / 0.16) + Math.max(0, (x - 0.80) / 0.10));
     return Promise.all([
       mk(window.SKY || PLATE),
