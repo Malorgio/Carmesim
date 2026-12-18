@@ -32,7 +32,7 @@ class Game {
   hmax(p) { let n = 7; for (const x of [...p.perms, ...p.ready.filter(m => !m.torpor)]) n += (x.e.b?.hand || 0) + (x.e.sc?.hand?.(this, x, p) || 0); for (const x of p.perms) if (x.e.capuchin) n += x.n; for (const x of this.scs('handAll')) n += x.e.sc.handAll(this, x, p) || 0; return n + (p.handP || 0) + (p.tmpHand || 0) + p.handX; }
   async refill(p) {
     if (p.out || (this.a?.p === p && this.a.m.e.noDraw && !this.a.m.gone)) return; const mx = Math.max(0, this.hmax(p) - p.debt.length - p.perms.filter(x => x.e.nrp).length);
-    while (p.hand.length < mx && p.lib.length) this.draw1(p);
+    const before = p.hand.length; while (p.hand.length < mx && p.lib.length) this.draw1(p); if (p.infernalP && this.cb && p.hand.length > before) { this.draw1(p); while (p.hand.length > this.hmax(p)) this.toAsh(p, await this.pickDisc(p, 'Infernal Pursuit: discard down to hand size'), true); }
     while (p.hand.length > this.hmax(p)) this.toAsh(p, await this.pickDisc(p, 'Over hand size: discard a card'), true);
   }
   async pickDisc(p, t, f = () => true) { const l = p.hand.filter(f); return l.length ? (await this.ask(p, { q: 'discard', t, opts: l.map(h => ({ k: 'disc', h, ref: h.u, label: h.c.n })) })).h : null; }
@@ -51,12 +51,13 @@ class Game {
   }
   pool(p, n) { if (p.out || !n) return; p.pool += n; if (n < 0) { p.wd = null; if (this.a && p === this.next(this.a.p)) this.a.pb = 1; } }
   async check(active) {
+    for (const p of this.alive().filter(p => p.pool <= 0)) for (const q of this.alive()) if (q !== p && !q.ootUsed && q.pool > 1) { const h = q.hand.find(x => x.c.modes.some(r => r.e.lifeBoon)); if (!h) continue; const o = await this.ask(q, { q: 'sc', t: `${p.name} has no pool. Play Life Boon to keep them in the game?`, opts: [{ k: 'play', h, r: h.c.modes[0], e: h.c.modes[0].e, m: null, ref: h.u, label: h.c.n, v: 3 }, PASS('Let them be ousted')] }); if (!o.pass) { q.ootUsed = true; const amt = await this.choose(q, 'Life Boon: give how much pool?', Array.from({ length: Math.min(5, q.pool - 1) }, (_, i) => i + 1), { v: i => -i, label: String }); q.hand = q.hand.filter(x => x !== h); this.pool(q, -amt); this.pool(p, amt); const x = this.addPerm(q, h, { lifeBoon: 1, sc: { eachUnlock: async (g, p2, x2) => { if (p2 === x2.boonTarget && p2.pool > 0 && await g.choose(x2.p, `Life Boon: steal 1 pool from ${p2.name}?`, ['Steal'], { v: () => 2, none: 'No' })) { g.pool(p2, -1); g.pool(x2.p, 1); } } } }); x.boonTarget = p; this.log(`${q.name} gives ${amt} pool to ${p.name} (Life Boon).`, 'big'); await this.refill(q); break; } }
     const outs = this.alive().filter(p => p.pool <= 0); if (!outs.length) return;
     const pred = outs.map(p => [p, this.prev(p)]);
     for (const [p, q] of pred) {
       p.out = true; p.stats.outRound = this.round; p.ready.forEach(m => m.gone = true); p.perms = []; p.unc = []; p.ready = []; p.hand = [];
       if (this.edge === p) this.edge = null; this.contested = this.contested.filter(x => x.p !== p);
-      if (q !== p) { q.vp++; q.stats.ousts++; if (q.pool > 0) q.pool += 6; for (const x of [...this.scs('oust')]) x.e.sc.oust(this, x, p, q); }
+      if (q !== p) { const boon = this.ps.flatMap(z => z.perms).find(x => x.e.lifeBoon && x.boonTarget === q && x.p !== q); const vpTo = boon ? boon.p : q; vpTo.vp++; q.stats.ousts++; if (boon) { this.log(`${vpTo.name} gains the victory point instead (Life Boon).`, 'big'); this.drop(boon); } if (q.pool > 0) q.pool += 6; for (const x of [...this.scs('oust')]) x.e.sc.oust(this, x, p, q); }
       this.log(`${p.name} is ousted from the Jyhad. ${q.name} gains 1 VP${q.pool > 0 ? ' and 6 pool' : ''}.`, 'big');
     }
     this.end1(); await this.beat(1400);
@@ -116,7 +117,7 @@ class Game {
   canceled(m, q) { if (m?.e.cancTax) { this.pool(q, -m.e.cancTax); this.log(`${this.name(m)}: ${q.name} burns ${m.e.cancTax} pool.`, 'bad'); } }
   blood(m, n) { if (n > 0 && m.ally && m.e.noGain) return 0; if (n < 0) { n = -Math.min(m.blood, -n); if (n && !m.ally) m.ctrl.wd = null; } m.blood += n; if (!m.ally) m.blood = Math.min(m.blood, this.cap(m)); return n; }
   cap(m) { return (m.c.cap ?? m.e?.asCap) + (m.att || []).reduce((n, a) => n + (a.e.disc ? 1 : 0) + (a.e.b?.cap || 0), 0) + (m.e?.b?.cap || 0) + (m.capX || 0); }
-  name(m) { return m.c.n.split(',')[0]; }
+  name(m) { if (!m) return 'a minion'; return m.c.n.split(',')[0]; }
   ready(p) { return p.ready.filter(m => !m.torpor); }
   find(u) { for (const p of this.ps) for (const m of p.ready) if (m.u === u) return m; }
   // Cartas jogáveis da mão
@@ -496,6 +497,7 @@ class Game {
         if (!b.fake && (a.m.ally || this.cap(a.m) < this.cap(b))) for (const c of this.plays(b.ctrl, 'R', [b], e2 => e2.minor).slice(0, 1)) { const d = await this.ask(b.ctrl, { q: 'sc', t: `${this.name(b)} blocks ${this.name(a.m)}. Play ${c.h.c.n} to stay unlocked?`, opts: [{ ...c, v: 3 }, PASS('Lock as normal')] }); if (!d.pass) { await this.use(b.ctrl, d); if (!d.cx) b.nl = 1; } }
         if (!b.fake) { const os = this.plays(b.ctrl, 'R', [b], e2 => e2.despair); if (os.length) { const o2 = await this.ask(b.ctrl, { q: 'sc', t: `${this.name(b)} blocks ${this.name(a.m)}. Play ${os[0].h.c.n}?`, opts: [...os.map(x => ({ ...x, v: 2.8 })), PASS('No')] }); if (!o2.pass) { const e2 = await this.use(b.ctrl, o2); if (!o2.cx) { if (e2.despair === 2) { this.corrupt(b.ctrl, a.m); const need = a.m.ally ? Math.max(...this.cost(a.m.c)) : this.cap(a.m); if ((a.m.cor.get(b.ctrl) || 0) >= need && await this.choose(b.ctrl, `Burn ${need} corruption counters to steal ${this.name(a.m)}?`, ['Steal'], { v: () => 6, none: 'Leave the counters' })) { a.m.cor.delete(b.ctrl); this.takeMin(b.ctrl, a.m); } } else if (a.m.ally) { if (--a.m.blood <= 0) this.burnMin(a.m); } else this.blood(a.m, -1); } } } }
         if (!b.fake && (a.m.ally || this.cap(a.m) < this.cap(b))) { const os = this.plays(b.ctrl, 'R', [b], e2 => e2.voice); if (os.length) { const o2 = await this.ask(b.ctrl, { q: 'sc', t: `${this.name(b)} blocks ${this.name(a.m)}. Play ${os[0].h.c.n} to end the action?`, opts: [...os.map(x => ({ ...x, v: 3.5 })), PASS('Fight')] }); if (!o2.pass) { const e2 = await this.use(b.ctrl, o2); if (!o2.cx) { b.locked = true; if (e2.voice === 2) { if (a.m.ally) { if (--a.m.blood <= 0) this.burnMin(a.m); } else this.blood(a.m, -1); } a.res = 'no'; this.log('The action ends (Voice of Madness).', 'big'); toss(); break; } } } }
+        if (b.melange && b.melangeH && !a.m.att.some(x => x.c.n === 'Melange')) { b.ctrl.ash = b.ctrl.ash.filter(h => h !== b.melangeH); const ctrl = a.m.ctrl, reactor = b; this.attach(a.m, b.melangeH, { pay: [{ k: 'bleed', n: 1, c: 0, drop: 1, f: (g, y) => y === reactor && g.a?.tp === ctrl }] }, b.ctrl); b.melange = 0; }
         b.locked = !(b.nl || b.e.nlk?.(this, b, a)); b.nl = 0; if (b.reUnlE && b.blood) { this.blood(b, -1); b.locked = false; } b.reUnlE = 0; if (b.e.bkG) this.blood(b, b.e.bkG); if (b.e.bkP) b.oPr = 1; for (const x of this.srcs(a.m)) await x.e.sc?.blocked?.(this, x, a); for (const x of this.srcs(b)) await x.e.sc?.bks?.(this, x, a);
         await this.beat(600); if (this.ok(a.m) && await this.obey(a, b, true)) { toss(); break; }
         if (o.k === 'leave') { if (!b.ally && !b.e.noDiab) { const d = await this.ask(b.ctrl, { q: 'diabBlock', t: `Diablerize ${this.name(m)}?`, opts: [{ k: 'yes', label: 'Diablerize' }, PASS('No')] }); if (!d.pass) await this.diablerie(b, a.m); } }
@@ -619,7 +621,7 @@ class Game {
         const o = os.length ? await this.ask(q, { q: 'raiseInt', a, b, t: `${this.name(b)} has intercept ${i} against stealth ${s}. Increase it?`, opts: [...os, PASS('Give up the block')] }) : PASS();
         if (o.pass) { if (await this.help(a, b, s - i)) continue; a.cand = null; return false; }
         if (o.k === 'boost') { await this.spend(b, o); if (o.payI) b.payI = null; a.int.set(b, (a.int.get(b) || 0) + o.n); continue; }
-        used.add(o.h.c.n); const e = await this.use(q, o); a.rc++; if (o.cx) continue; a.int.set(b, (a.int.get(b) || 0) + (e.forO ? e.forO.n : e.int) + (this.title(b) ? e.intT || 0 : 0) + (this.title(a.m) ? e.intAT || 0 : 0) + (e.intCor && a.m.cor.size ? e.intCor : 0)); if (e.oMan) b.oM = 1; if (e.ensnare) b.ensnare = 1; if (e.noEq) b.noEq = 1; if (e.noLk) b.nl = 1; if (e.pcomb) b.oPrev = e.pcomb; if (e.reUnl) b.reUnlE = 1;
+        used.add(o.h.c.n); const e = await this.use(q, o); a.rc++; if (o.cx) continue; a.int.set(b, (a.int.get(b) || 0) + (e.forO ? e.forO.n : e.int) + (this.title(b) ? e.intT || 0 : 0) + (this.title(a.m) ? e.intAT || 0 : 0) + (e.intCor && a.m.cor.size ? e.intCor : 0)); if (e.oMan) b.oM = 1; if (e.melange) { b.melange = 1; b.melangeH = o.h; } if (e.ensnare) b.ensnare = 1; if (e.noEq) b.noEq = 1; if (e.noLk) b.nl = 1; if (e.pcomb) b.oPrev = e.pcomb; if (e.reUnl) b.reUnlE = 1;
       }
     }
     return false;
@@ -665,7 +667,7 @@ class Game {
     const { p, m, o, h, e, tm } = a, N = this.name(m), k = a.k, Z = o.act; if (h) { let [b, q] = this.cost(h.c, m, e); if (k !== 'polit' && !this.pays(p, m, h.c, 0, e)) { a.res = 'no'; return; } if (k === 'equip') [b, q] = await this.hackPay(p, m, h.c, b, q); this.paid(m, h.c); this.blood(m, -b); this.pool(p, -q); } if (tm?.e?.tax && tm.ctrl !== p) this.pool(p, -tm.e.tax); if (Z?.bc) this.blood(m, -Z.bc); if (Z?.pc) this.pool(p, -Z.pc); if (o.ec) { if (m.blood < o.ec) { a.res = 'no'; return; } this.blood(m, -o.ec); }
     if (k === 'sc') { await Z.run(this, a, tm); await this.check(); }
     if (k === 'stealPool') { const n = Math.min(a.n, tm.pool); this.pool(tm, -n); this.pool(p, n); this.log(`${p.name} steals ${n} pool from ${tm.name}.`, 'bad'); }
-    if (k === 'hunt') { const n = Math.max(0, 1 + this.st(m, 'hunt') + (a.guruhi ? 1 : 0) - (a.foul ? 1 : 0)); this.blood(m, n); }
+    if (k === 'hunt') { const fest = m.sect === 'sabbat' && this.ps.some(q => q.perms.some(x => x.e.festivo)); const n = fest ? this.cap(m) - m.blood : Math.max(0, 1 + this.st(m, 'hunt') + (a.guruhi ? 1 : 0) - (a.foul ? 1 : 0)); this.blood(m, n); }
     if (k === 'bleed') {
       let n = a.bleed(); const sp = m.att.find(x => x.e.spy && x.tp === a.tp); if (sp && n > 0 && !a.spy) { n += 2; this.drop(sp); } if (a.spy) n = 0; if (e.maxBl) n = Math.min(n, e.maxBl); if (n > 2 && a.tp.perms.some(x => x.e.maxBleed)) { n = 2; this.log('Protected Resources limits the bleed to 2.'); }
       if (n > 0) {
@@ -745,7 +747,7 @@ class Game {
   }
   abstain(V, x) { const n = V.cast.get(x) || 0; if (n > 0) V.f -= n; else V.c += n; V.cast.delete(x); V.abst.add(x); this.log(`${this.name(x)} abstains.`); }
   async referendum(p, m, e, h, a) {
-    const hunt = e.pol.t === 'hunt', t = await this.terms(p, m, e), autoRef = !hunt && this.autoRef ? (this.autoRef = 0, 1) : 0, V = this.ref = { p, m, t, f: 0, c: 0, hunt, abst: new Set(), ban: null, no: [], noP: new Set(), title: hunt ? `Blood hunt on ${t.note}` : h ? h.c.n : (a?.title || t.note || '').replace(/^Referendum: /, '') }; if (e.g1 && h) this.onceG.add(h.c.n);
+    const hunt = e.pol.t === 'hunt', t = await this.terms(p, m, e), autoRef = !hunt && (this.autoRef ? (this.autoRef = 0, 1) : p.diaTurn === this.turnNo && m.sect === 'sabbat' && !p.diaUsed ? (p.diaUsed = 1, 1) : 0), V = this.ref = { p, m, t, f: 0, c: 0, hunt, abst: new Set(), ban: null, no: [], noP: new Set(), title: hunt ? `Blood hunt on ${t.note}` : h ? h.c.n : (a?.title || t.note || '').replace(/^Referendum: /, '') }; if (e.g1 && h) this.onceG.add(h.c.n);
     this.log(hunt ? `Referendum: blood hunt against ${t.note}?` : `Referendum: ${V.title}${t.note && h ? ` (${t.note})` : ''}. ${[...t.d].filter(([q, n]) => n && !q.out).map(([q, n]) => `${q.name} ${n > 0 ? '+' : ''}${n}`).join(', ')}`, 'act');
     if (!hunt) for (const q of this.alive()) if (q !== p) {
       const ds = this.plays(q, 'R', this.ready(q).filter(x => !x.locked || a?.woke.has(x)), e2 => e2.delay); if (!ds.length) continue;
@@ -802,6 +804,7 @@ class Game {
       if (!live()) break;
       if (C.r === 1 && a?.blocker === B && this.cs(S[1]).some(x => x.e.sniper) && !keep && await this.choose(B.ctrl, 'Sniper Rifle: start at long range?', ['Yes'], { v: () => 3, none: 'No' })) { keep = true; C.range = 'long'; S[1].must = 1; this.log(`${this.name(B)} opens fire from afar.`); }
       if (C.wc) { const n = C.wc === 2 ? C.r : 1; for (const s of S) { for (const r of [...s.m.att]) if (r.life && (r.life -= n) <= 0) this.drop(r); if (this.ok(s.m)) await this.damage(s.m, n, false, s, true); } if (!live()) break; }
+      if (C.r === 1) for (const q of this.alive()) if (!q.ootUsed) { const h = q.hand.find(x => x.c.modes.some(r => r.e.frenzyM)); if (!h) continue; const o = await this.ask(q, { q: 'sc', t: `Play ${h.c.n} on a vampire in combat?`, opts: [{ k: 'play', h, r: h.c.modes[0], e: h.c.modes[0].e, m: null, ref: h.u, label: h.c.n, v: 2 }, PASS('No')] }); if (!o.pass) { q.ootUsed = true; await this.use(q, o); const t = await this.choose(q, 'Frenzy: choose a vampire in combat', S.filter(z => !z.m.ally).map(z => z.m), { v: z => 1 }); const side = S.find(z => z.m === t); if (side) { side.noEq = 1; side.noPr = 'end'; side.oPc = (side.oPc || 0) + 1; } } }
       C.ph = 'range'; await this.beat(250);
       if (!keep && !C.setR) {
         let last = null, i = 0, pass = 0;
@@ -815,6 +818,7 @@ class Game {
       for (const s of S) for (let i = 0; i < 3 && live(); i++) { const o = await win(s, 'bstr', 'Before strikes: play a card?', e => e.bstr && (e.grap ? C.range === 'close' : e.str || e.aggH || e.oPress)); if (!o) break; boost(s, o.e); if (o.e.grap) { C.grap = true; if (o.e.keep) s.keep = true; } }
       C.ph = 'strike'; await this.beat(250);
       for (const s of S) s.strike = live() ? await this.strike(C, s) : null;
+      for (const s of S) if (live() && s.strike?.wpn && s.sx && /gun/i.test(s.sx.c.x) && !s.ammoUsed) { const os = this.plays(s.p, 'C', [s.m], e => e.ammo); if (os.length) { const o = await this.ask(s.p, { q: 'sc', t: `Play ${os[0].h.c.n} on the gun?`, opts: [...os.map(x => ({ ...x, v: 2.5 })), PASS('No')] }); if (!o.pass) { await this.use(s.p, o); if (!o.cx) { s.ammoUsed = 1; s.ammoGun = s.sx; } } } }
       if (live()) await this.hit(C, S, true);
       // golpes adicionais (uma fonte por rodada)
       if (live()) { const n = []; for (const s of S) { if (s.strike?.both) { n.push(0); continue; } let k = s.strike?.addl || 0; const oa = this.cs(s).find(x => x.e.oAddl && !s.once.has('oa')); if (!k && oa) { k = 1; s.once.add('oa'); } let k2 = 0; for (const x of this.cs(s)) for (const z of x.e.addlA || []) if (live() && !(k && !z.nolim) && !(z.r1 && C.r > 1) && !(z.f && !z.f(this, C, s, x)) && !(z.c && (s.m.blood < z.c + (s.m.ally ? 1 : 0))) && !this.zUsed(s.m, z, C)) { if (z.c || z.card) { const pw = Bot.power(this, s, C.range === 'long'), y = await this.choose(s.p, `${x.c.n}: ${z.how || `burn ${z.c} blood for`} an additional strike?`, ['Additional strike'], { v: () => (s.m.blood > (z.c || 0) ? pw * 1.1 - (z.c || 1) * .9 - .2 : -1), none: 'No' }); if (!y) continue; if (z.pay && await z.pay(this, s, x) === false) continue; if (s.m.ally) s.m.blood -= z.c || 0; else this.blood(s.m, -(z.c || 0)); } this.zUse(s.m, z, C); if (z.only) s.addOnly = S => z.only(S, s); if (z.nolim) k2 += z.n || 1; else k = z.n || 1; } if (!k) { const o = await win(s, 'addl', 'Play an additional strike?', e => e.addl && !e.strike && !e.nolim); if (o) k = o.e.addl || 0; } const o = await win(s, 'addl', 'Play an additional strike?', e => e.nolim); if (o) k += o.e.addl || 0; n.push(k + k2); } for (let i = 0; i < Math.max(...n) && live(); i++) { const fx = S.map(s => s.strike?.addlS); for (const j of [0, 1]) S[j].strike = i < n[j] ? (fx[j] ? { hand: fx[j].hand, addlS: fx[j] } : await this.strike(C, S[j], true)) : null; await this.hit(C, S, false); } }
@@ -871,7 +875,7 @@ class Game {
   sfxOf(s, K) { if (!K) return ''; const w = this.wpOf(s, K), nm = w?.c.n || ''; if (/magnum|desert eagle/i.test(nm)) return 'magnum'; if (/shotgun/i.test(nm)) return 'shotgun'; if (/claw/i.test(nm)) return 'claws'; if (w && /melee weapon/i.test(w.c.x) && /sword|blade|dagger|axe|fang|cleaver|stake|bundi|kerrie|talith/i.test(nm)) return 'blade'; if (K.hand !== undefined && !K.wpn && (s.agg || K.agg)) return 'claws'; return ''; }
   dmgX(s, S) { let n = 0; for (const x of this.srcs(s.m)) for (const f of x.e.dmgX || []) n += f(this, s, S, x) || 0; return n; }
   dmgOf(s, S) { const n = this.dmg0(s, S); return n || S.hand !== undefined || S.dmg ? Math.max(0, n + (s.m.e.dmgX || s.m.att.some(a => a.e.dmgX) ? this.dmgX(s, S) : 0)) : n; }
-  dmg0(s, S) { return (S.hand !== undefined ? Math.max(0, this.str(s.m) + s.str + s.rs + S.hand) : S.dmg || 0) + (s.swordW && S.src === s.swordW ? 1 : 0) + (S.pot && s.potB && !S.dodge && !S.ce ? s.potB : 0); }
+  dmg0(s, S) { return (S.hand !== undefined ? Math.max(0, this.str(s.m) + s.str + s.rs + S.hand) : S.dmg || 0) + (s.swordW && S.src === s.swordW ? 1 : 0) + (s.ammoGun && S.src === s.ammoGun ? 1 : 0) + (S.pot && s.potB && !S.dodge && !S.ce ? s.potB : 0); }
   async hit(C, S, first) {
     C.ph = 'damage'; await this.beat(300);
     const [x, y] = S; if (S.some(s => s.strike?.ce)) { C.on = false; this.log('Combat ends before strikes.'); for (const s of S) { if (s.strike?.ce && s.strike.aft && C.range === 'close' && this.ok(s.opp.m)) await this.damage(s.opp.m, s.strike.aft, false, null, true); if (s.strike?.ceStun && C.range === 'close' && this.ok(s.opp.m)) { this.stun(s.opp.m); this.log(`${this.name(s.opp.m)} is stunned.`); } if (s.strike?.shadow && C.a && C.a.m === s.m && !['bleed', 'polit'].includes(C.a.k)) { C.a.cont = 1; C.a.st++; } if (s.strike?.mirror && C.a && C.a.m === s.m && C.a.k !== 'bleed') { C.a.cont = 1; C.a.contNoSt = 1; } if (s.strike?.unholy && s.strike.unholyH && !s.opp.m.gone && !s.opp.m.att.some(x => x.c.n === 'Unholy Penance')) { s.p.ash = s.p.ash.filter(h => h !== s.strike.unholyH); const ctrl = s.opp.m.ctrl, striker = s.m; this.attach(s.opp.m, s.strike.unholyH, { burnAct: { who: 'minion', st: 1, onMe: 1 }, sc: { stat: (g, x, m2, k, A) => (k === 'bleed' && m2 === striker && A?.tp === ctrl ? 1 : 0) } }, s.p); } } return; }
