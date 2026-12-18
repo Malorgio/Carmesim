@@ -6,7 +6,8 @@ const CREST = {
 };
 const crest = k => `<svg class="crest" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${(CREST[k] || CREST.coroa)[1]}"/></svg>`;
 // Clan symbols come from KRCG, like the card art; the old crest stays behind as the offline fallback.
-const clanSym = (clan, cls = 'clansym') => clan ? `<img class="${cls}" src="https://static.krcg.org/svg/clan/${norm(clan).replace(/ /g, '')}.svg" alt="" loading="lazy" draggable="false">` : '';
+// Símbolos de clã locais (assets/clan, do KRCG); o remoto é só reserva se o arquivo faltar.
+const clanSym = (clan, cls = 'clansym') => { if (!clan) return ''; const slug = norm(clan).replace(/ /g, ''); return `<img class="${cls}" src="assets/clan/${slug}.svg" onerror="this.onerror=null;this.src='https://static.krcg.org/svg/clan/${slug}.svg'" alt="" loading="lazy" draggable="false">`; };
 const LINE = [
   { id: 'pre:V5/PM', t: 'Bleed', c: 'Malkavian', x: 'Act unseen and drain their pool.', show: ['Govern the Unaligned', 'Lost in Crowds', 'Bonding'] },
   { id: 'pre:V5/PV', t: 'Politics', c: 'Ventrue', x: 'Gather titles and win referendums.', show: ['Parity Shift', 'Kine Resources Contested', 'Governor'] },
