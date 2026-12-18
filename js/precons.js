@@ -82,7 +82,6 @@
     'Propaganda': (e, m) => ({ ...e, act: { t: 'bleed', n: 1 }, noTi: 1, onLockT: sup(m) ? 1 : 0 }),
     'Night Moves': (e, m) => ({ ...e, bst: sup(m) ? 6 : 3, act: { t: 'bleed', n: 0, any: 2 }, maxBl: 1 }),
     'Purity of the Beast': e => ({ ...e, b: undefined, act: { t: 'fight', who: 'ally', scope: 'your prey' }, strC: 2 }),
-    'Rampage': e => ({ ...e, act: { t: 'burn', what: 'location' }, part: 1 }), // falta: queimar local próprio com +1 stealth
     // ---------- modificadores e reações
     'Alacrity': (e, m) => ({ st: 1, oMan: sup(m) ? 1 : 0 }),
     'The Kiss of Ra': (e, m) => ({ amS: { w: 'blk', f: (g, a, x, b) => !b.fake && !b.ally && !g.lv(b, 'for'), v: g => Bot.worth(g, g.a) * .3 + (sup(m) ? 4 : 1), run: (g, a, x, h, b) => { g.blood(b, -2); if (sup(m)) g.torpor(b); a.end = true; return 'fail'; } } }),
