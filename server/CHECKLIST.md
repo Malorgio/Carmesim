@@ -1,17 +1,21 @@
 # Ligar o online — checklist do Felipe
 
-Tudo no código já está pronto. Falta só a sua conta e três valores seus.
+**Estado em 2026-12-17:** projeto criado, schema rodado e jogo ligado (passos 1, 2 e 4 feitos). Falta a fundação (passo 3) e a conferência (passo 5).
 Nenhuma credencial foi inventada; nada aqui vai para o repositório além da
 URL pública e da chave publicável.
 
-## 1. Criar o projeto (5 min)
+## 1. Criar o projeto — ✅ feito (2026-12-17)
+
+Projeto `carmesim` criado no Supabase, região sa-east-1 (São Paulo), plano gratuito.
 
 1. Entre em supabase.com e crie um projeto novo (plano gratuito basta
    para as 111 contas). Guarde a senha do banco que você definir lá —
    ela não entra no jogo.
 2. No projeto, abra **SQL Editor**.
 
-## 2. Criar as tabelas e funções
+## 2. Criar as tabelas e funções — ✅ feito (2026-12-17)
+
+Schema rodado no SQL Editor; censo conferido via REST: `total=0`, `capacity=111`.
 
 3. Cole todo o conteúdo de `server/schema.sql` no SQL Editor e rode uma
    vez. Sem erros = tabelas, funções `cr_*` e travas criadas.
@@ -33,7 +37,9 @@ URL pública e da chave publicável.
 5. A resposta traz as **nove chaves** (3 por fundador). Guarde-as fora do
    repositório. Uma segunda fundação é recusada pelo banco.
 
-## 4. Ligar o jogo
+## 4. Ligar o jogo — ✅ feito (2026-12-17)
+
+URL do projeto e chave publishable já estão em `js/config.js` (branch `feat/online-ligado`).
 
 6. No Supabase: **Project Settings → API**. Copie a **Project URL** e a
    chave **publishable (anon)** — nunca a secret/service_role.
