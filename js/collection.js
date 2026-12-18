@@ -69,16 +69,59 @@ function vMe() {
   const meta = name => { const d = known.get(name); if (!d) return ''; const line = LINE.find(l => l.id === d.id); let clan = d.clan; if (!clan && d.cards) { const n = {}; for (const [id, q] of Object.entries(d.cards)) { const c = DB.cards[id]; if (c?.k && c.clan) n[c.clan] = (n[c.clan] || 0) + q; } clan = Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0]; } const m = [line?.t, clan].filter(Boolean).join(' · '); return m === name ? '' : m; };
   const tally = key => { const m = new Map(); for (const x of h) { const k = key(x); if (!k) continue; const t = m.get(k) || { n: 0, w: 0, vp: 0 }; t.n++; t.w += x.w ? 1 : 0; t.vp += x.vp || 0; m.set(k, t); } return [...m].sort((a, b) => b[1].n - a[1].n || b[1].w - a[1].w); };
   const byDeck = tally(x => x.dk), byStyle = tally(x => meta(x.dk));
-  const rec = ([name, t], sub) => `<li><span class="pfn"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="pfr">${t.w}–${t.n - t.w}<small>${t.n} match${t.n === 1 ? '' : 'es'} · ${t.vp} VP</small></span></li>`;
+  const rec = ([name, t], sub, feat) => `<li class="${feat ? 'feat' : ''}"><span class="pfn"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="pfr">${t.w}–${t.n - t.w}<small>${t.n} match${t.n === 1 ? '' : 'es'} · ${t.vp} VP</small></span></li>`;
   let streak = 0, run = 0; for (const x of [...h].reverse()) { run = x.w ? run + 1 : 0; streak = Math.max(streak, run); }
   const firstWin = [...h].reverse().find(x => x.w), bestVp = h.reduce((a, x) => Math.max(a, x.vp || 0), 0);
   const marks = [firstWin && [`${g > h.length ? 'Earliest recorded victory' : 'First victory'}`, `${dt(firstWin.at)}, with ${firstWin.dk || 'your deck'}`], streak > 1 && ['Longest winning streak', `${streak} matches in a row`], bestVp > 1 && ['Most victory points in a match', `${bestVp} VP`], byDeck[0] && byDeck[0][1].n > 1 && ['Most played deck', `${byDeck[0][0]}, ${byDeck[0][1].n} matches`]].filter(Boolean);
-  const who = Net.me ? `Generation ${ROMAN[Net.me.gen] || Net.me.gen} · lineage of ${Net.me.founder}` : p.clan || `${(CREST[p.crest] || CREST.coroa)[0]} crest`;
-  return `<header class="top pfh"><span class="pfc">${crest(p.crest)}${clanSym(p.clan, 'clansym big')}</span><h1>${esc(Gate.label())}</h1><p class="sub pfsub">${esc(who)}</p></header><section class="glass pad kpis pfk">${[[g, 'matches finished'], [w, 'won'], [g ? Math.round(w / g * 100) + '%' : '–', 'win rate'], [p.vp || 0, 'victory points'], [Decks.all().length, 'decks of your own']].map(([a, b]) => `<div><div class="num">${a}</div><span class="small">${b}</span></div>`).join('')}</section>
-  ${progeny()}${byDeck.length ? `<section class="glass pad stack"><h2>Record by deck</h2><ul class="pfl">${byDeck.map(x => rec(x, meta(x[0]))).join('')}</ul>${byStyle.length > 1 && byStyle.some(([n]) => !byDeck.some(([d]) => d === n)) ? `<h3>By style and clan</h3><ul class="pfl">${byStyle.map(x => rec(x)).join('')}</ul>` : ''}</section>` : ''}
-  ${marks.length ? `<section class="glass pad stack"><h2>Marks</h2><dl class="gloss">${marks.map(([t, x]) => `<div><dt>${t}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></section>` : ''}
-  <section class="glass pad stack"><h2>Match history</h2>${h.length ? `<ul class="pfl pfh2">${h.map(x => `<li class="${x.w ? 'won' : ''}"><span class="pfn"><b>${x.w ? 'Victory' : 'Defeat'}</b><small>${esc(x.dk || 'Your deck')}${x.foes?.length ? ` against ${esc(x.foes.join(', '))}` : ''}</small></span><span class="pfr">${x.vp} VP<small>${dt(x.at)} · ${x.r} rounds</small></span></li>`).join('')}</ul>` : `<p class="sub">${g ? 'Matches finished from now on are listed here.' : 'No finished match yet.'}</p>`}</section><div class="row pfa"><button class="btn" data-a="crestgo">Change Clan</button><button class="btn" data-a="opts">Settings</button><button class="btn" data-a="profile">Sign Out</button></div>`;
+  const m = Net.me, name = Gate.label(), clan = p.clan || '';
+  const genpro = m ? `<p class="genpro"><b>Generation ${ROMAN[m.gen] || m.gen}</b><span><i>Progenitor</i>&nbsp; ${m.parent ? esc(m.parent) : 'None — a lineage begins with you'}</span></p>` : `<p class="genpro"><span class="pfnone">No Progeny account on this device</span></p>`;
+  // Friends are real people only: your progenitor and whoever joined through your keys. No invented names.
+  const friends = m ? [...(m.parent ? [{ n: m.parent, meta: `Progenitor · Generation ${ROMAN[m.gen - 1] || m.gen - 1}` }] : []), ...m.keys.filter(k => k.state === 'used' && k.child).map(k => ({ n: k.child, meta: `Descendant · joined ${day(k.used)}` }))] : [];
+  const key = m?.keys.find(k => k.state === 'available' && k.code), keyState = !m ? 'Sign in with a Progeny account to hold a key' : key ? 'available' : m.gen >= 13 ? 'Generation XIII receives no key' : m.keys.some(k => k.state === 'used') ? 'given — your descendant has joined' : 'revoked';
+  const other = Object.values(Gate.all).filter(x => x.name !== p.name && x.games);
+  const acct = m ? `<div class="pfacct">${m.temp ? '<p class="note">You are using a starting password. <button class="lnk" data-a="pwopen">Choose your own</button></p>' : ''}<p class="small">Login: ${esc(m.login)}</p><div class="pflinks"><button class="lnk" data-a="nameopen">Change Display Name</button><button class="lnk" data-a="pwopen">Change Password</button><button class="lnk" data-a="book">Book of Lineages</button>${other.length ? '<button class="lnk" data-a="bring">Bring Local Record</button>' : ''}${m.gen > 1 ? '<button class="lnk bad" data-a="eraseopen">Erase Account</button>' : ''}</div></div>` : '';
+  const avatar = p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<span class="pfinit" aria-hidden="true">${esc((name[0] || '?').toUpperCase())}</span>${clan ? clanSym(clan, 'clansym pfclansym') : ''}`;
+  return `<div class="pf4">
+  <section class="glass pad pf-rail" aria-label="Identity">
+    <div class="idhead">
+      <div class="pfavwrap"><button class="pfavatar" data-a="avatarpick" aria-label="${p.avatar ? 'Change your avatar image' : 'Add an avatar image'}" title="${p.avatar ? 'Change avatar' : 'Add avatar'}">${avatar}<span class="pfavhint">${p.avatar ? 'Change photo' : 'Add photo'}</span></button>${p.avatar ? '<button class="lnk pfavrm" data-a="avatarrm">Remove photo</button>' : ''}<input type="file" id="pfavatarfile" accept="image/*" hidden aria-label="Choose an avatar image"></div>
+      <div class="pfid">${clan ? `<p class="pfclan">${esc(clan)}</p>` : ''}<h1>${esc(name)}</h1>${genpro}</div>
+    </div>
+    <div class="pfsp"></div>
+    <section class="pffriends" aria-label="Friends"><h2>Friends</h2>${friends.length ? `<ul>${friends.map(f => `<li><span class="fn">${esc(f.n)}</span><span class="fm">${esc(f.meta)}</span></li>`).join('')}</ul>` : `<p class="pfempty">${m ? 'No one has joined through your key yet. Share your invite and bring a friend into the night.' : 'Friends appear here once you hold a Progeny account. Until then, share the invite and bring someone to the table.'}</p>`}<button class="btn pfshare" data-a="shareinvite"><b>Share Invite</b></button></section>
+    <div class="pfrule"><i></i></div>
+    <p class="pfkey"><b>Progeny Key</b><span>${esc(keyState)}</span>${key ? `<span class="kcode">${esc(key.code)}</span><button class="lnk" data-a="netcopy" data-v="${esc(key.code)}">Copy Key</button>` : ''}</p>
+    <div class="pfactions"><button class="btn" data-a="crestgo">Change Clan</button><button class="btn" data-a="opts">Settings</button><button class="btn" data-a="profile">Sign Out</button></div>
+    ${acct}
+  </section>
+  <div class="pf-side">
+    <section class="glass pad pfkpis" aria-label="Record">${[[g, 'matches finished'], [w, 'won'], [g ? Math.round(w / g * 100) + '%' : '–', 'win rate'], [p.vp || 0, 'victory points'], [Decks.all().length, 'decks of your own']].map(([a, b], i) => `<div><div class="num${i === 2 ? ' gold' : ''}">${a}</div><span>${b}</span></div>`).join('')}</section>
+    <section class="glass pad pfmarks" aria-label="Marks"><h2>Marks</h2>${marks.length ? `<dl class="pfband">${marks.map(([t, x]) => `<div><dt>${t}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : '<p class="sub pfempty2">No marks yet. Win a match and the first one is carved here.</p>'}</section>
+    <div class="pfcols">
+      <section class="glass pad" aria-label="Record by deck"><h2>Record by deck</h2>${byDeck.length ? `<ul class="pfl">${byDeck.map((x, i) => rec(x, meta(x[0]), !i)).join('')}</ul>${byStyle.length ? `<h3 class="pfbyline">By style and clan</h3><ul class="pfl compact">${byStyle.map(x => rec(x)).join('')}</ul>` : ''}` : '<p class="sub pfempty2">No finished match yet.</p>'}</section>
+      <section class="glass pad" aria-label="Match history"><h2>Match history</h2>${h.length ? `<ul class="pfl pfhist">${h.map(x => `<li class="${x.w ? 'won' : ''}"><span class="pfn"><b>${x.w ? 'Victory' : 'Defeat'}</b><small>${esc(x.dk || 'Your deck')}${x.foes?.length ? ` against ${esc(x.foes.join(', '))}` : ''}</small></span><span class="pfr">${x.vp} VP<small>${dt(x.at)} · ${x.r} rounds</small></span></li>`).join('')}</ul>` : `<p class="sub pfempty2">${g ? 'Matches finished from now on are listed here.' : 'No finished match yet.'}</p>`}</section>
+    </div>
+  </div></div>`;
 }
+// Avatar and invite live here: the picture never leaves this device, the key is the real one.
+Object.assign(A, {
+  avatarpick: () => document.getElementById('pfavatarfile')?.click(),
+  avatarrm: () => { Gate.save({ avatar: null }); render(); },
+  async shareinvite(v, b) {
+    const key = Net.me?.keys.find(k => k.state === 'available' && k.code)?.code, url = location.href.split('#')[0];
+    const text = key ? `The Jyhad awaits you. Join Carmesim with my Progeny Key: ${key}` : 'The Jyhad awaits you. Join me at the Carmesim table.';
+    try { if (navigator.share) { await navigator.share({ title: 'Carmesim', text, url }); return; } throw 0; }
+    catch (e) { if (e?.name === 'AbortError') return; try { await navigator.clipboard.writeText(`${text} ${url}`); const old = b.innerHTML; b.innerHTML = '<b>Invite Copied</b>'; setTimeout(() => { b.innerHTML = old; }, 2200); } catch { Lib.toast(key ? `Your Progeny Key: ${key}` : url); render(); } }
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'pfavatarfile') return; const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+  if (!f.type.startsWith('image/')) { Lib.toast('That file is not an image.'); render(); return; }
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => { URL.revokeObjectURL(url); const side = Math.min(img.naturalWidth, img.naturalHeight), cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 512, 512); Gate.save({ avatar: cv.toDataURL('image/jpeg', .85) }); render(); };
+  img.onerror = () => { URL.revokeObjectURL(url); Lib.toast('That image could not be read.'); render(); };
+  img.src = url;
+});
 // ---- events
 const bump = (v, n) => { let d = S.edit; if (!d) return; if (d.pre) { d = S.edit = { id: 'm' + Date.now(), name: d.name + ' (copy)', cards: { ...d.cards } }; Lib.toast(`Copied to My decks as “${d.name}”.`); } const q = (d.cards[v] || 0) + n; if (q > 0) d.cards[v] = q; else delete d.cards[v]; try { keep(); } catch { Lib.toast('This device has no room to save the deck. Copy the list to keep it.', 'copydeck', 'Copy list'); } AudioManager.fx(n > 0 ? 'play' : 'draw'); render(); const t = document.querySelector(`.dk [data-k="d${v}"]`); if (t && !Motion.calm()) { t.scrollIntoView({ block: 'nearest' }); if (n > 0) t.animate([{ background: 'rgb(182 154 98/.5)' }, { background: 'transparent' }], 700); } };
 const refilter = () => { Lib.n = 60; render(); const s = $('[data-s=lib]'); if (s) s.scrollTop = 0; };
