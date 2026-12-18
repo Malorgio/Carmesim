@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const rd = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const src = ['data/cards.js', 'js/data.js', 'js/parser.js', 'js/engine.js', 'js/bots.js', 'js/cards.js', 'js/vampires.js', 'js/precons.js', 'js/grammar.js'].map(rd).join('\n;\n') + `
+const src = ['data/cards.js', 'js/data.js', 'js/twd.js', 'js/parser.js', 'js/engine.js', 'js/bots.js', 'js/cards.js', 'js/vampires.js', 'js/precons.js', 'js/grammar.js'].map(rd).join('\n;\n') + `
 ;globalThis.__go = async n => {
   await loadDB(); const pool = DB.precons.filter(d => Decks.playable(d)); let bad = 0, rounds = 0;
   for (let i = 0; i < n; i++) {
