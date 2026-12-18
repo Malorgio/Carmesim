@@ -387,7 +387,7 @@ function parseCard(c) {
     }
   }
   const h = HAND[c.n];
-  if (h) { for (const m of out) m.e = h(m.e, m); left = out.some(m => m.e.part) ? 1 : 0; }
+  if (h) { for (const m of out) m.e = h(m.e, m); for (let i = out.length - 1; i >= 0; i--) if (out[i].e.drop) out.splice(i, 1); left = out.some(m => m.e.part) ? 1 : 0; }
   for (const m of out) {
     const e = m.e; e.uniq = /\bunique\b/i.test(c.x.replace(/non-unique/ig, '')) ? 1 : 0; e.isLoc = /\blocation\b/i.test(pre[0] || '') ? 1 : 0;
     if (e.isLoc || (m.k === 'M' && (e.loc || e.hg || e.unc || (e.b && !e.on && !e.minst)))) e.perm = 1;
