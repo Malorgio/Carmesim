@@ -64,7 +64,7 @@ Colours, type, elevation and the place of each number are in [DESIGN.md](DESIGN.
 
 ## Credits
 
-Fan project with no official affiliation. *Vampire: The Eternal Struggle* and its texts belong to Paradox Interactive AB. Card data, rulings, Discipline and card type symbols, card backs: [KRCG](https://static.krcg.org). Sect symbols: Paradox Interactive, [World of Darkness community assets](https://www.paradoxinteractive.com/games/world-of-darkness/community/free-content). Fonts Cinzel and Alegreya Sans: SIL Open Font License. Music and sound: see [CREDITS_AUDIO.md](CREDITS_AUDIO.md).
+Fan project with no official affiliation. *Vampire: The Eternal Struggle* and its texts belong to Paradox Interactive AB. Card data, rulings, Discipline, card type and clan symbols, card backs: [KRCG](https://static.krcg.org). Sect symbols: Paradox Interactive, [World of Darkness community assets](https://www.paradoxinteractive.com/games/world-of-darkness/community/free-content). Fonts Cinzel and Alegreya Sans: SIL Open Font License. Music and sound: see [CREDITS_AUDIO.md](CREDITS_AUDIO.md).
 
 ## Rendering
 
