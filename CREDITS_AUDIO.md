@@ -11,13 +11,31 @@ Written for this game in `scripts/score.js` and synthesised from scratch by `scr
 | `score-archive.m4a` | Deck Builder, Card Library, Codex, Profile |
 | `score-bed.m4a`, `score-tension.m4a`, `score-drama.m4a` | Match: three layers in step |
 | `rise.wav` | A vampire enters play |
-| `burn.wav` | A card leaves play |
+| `burn.wav` | A card leaves play (superseded in game by `aggravated.wav`) |
 | `whisper.wav` | A superior Discipline is used |
 | `chain.wav` | A card that cannot be played now |
 | `door.wav` | A match begins |
 | `act.wav`, `block.wav`, `fight.wav` | Action, block, combat |
-| `stone.wav`, `wax.wav`, `coin.wav` | Menus and decisions |
+| `stone.wav`, `wax.wav`, `coin.wav` | Menus and decisions (superseded in game by the luxury set below) |
 | `crypt.wav` | Victory |
+
+### Luxury effects
+
+Synthesised from scratch for this game (no samples), stereo 44.1 kHz WAV, approved by ear before entering the game.
+
+| File | Used for |
+| --- | --- |
+| `menuhover.wav` | Menu hover: velvet, almost a whisper |
+| `menuclick.wav` | Menu click and decisions: wax seal and paper |
+| `magnum.wav` | Magnum (and Desert Eagle) strike: deep shot echoing in the air |
+| `shotgun.wav` | Shotgun strike, with pump action |
+| `blade.wav` | Blade weapon strike |
+| `claws.wav` | Claw strike, including aggravated hand strikes |
+| `wound2.wav` | Combat damage suffered |
+| `aggravated.wav` | Aggravated damage; a card burns |
+| `prevent.wav` | Damage fully prevented |
+| `bleed.wav` | A bleed burns pool |
+| `torpor2.wav` | A vampire goes to torpor |
 
 ## OpenGameArt
 
